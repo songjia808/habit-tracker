@@ -86,6 +86,12 @@ create policy "profiles_update_own" on public.profiles
 revoke update on public.habits from anon, authenticated;
 grant update (name, frequency) on public.habits to authenticated;
 
+-- 表级 GRANT：RLS 之外还需要这一步，否则 authenticated 角色会被直接拒绝（42501）
+grant usage on schema public to anon, authenticated;
+grant select, insert, delete on public.habits to authenticated;
+grant select, insert, delete on public.check_ins to authenticated;
+grant select, insert, update on public.profiles to authenticated;
+
 -- ============ avatar bucket ============
 
 insert into storage.buckets (id, name, public)
