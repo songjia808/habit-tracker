@@ -169,68 +169,76 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-10 text-sm text-neutral-500">
-        加载中…
+      <main className="habit-page-bg relative min-h-screen">
+        <div aria-hidden className="habit-page-photo pointer-events-none fixed inset-0" />
+        <p className="relative mx-auto max-w-2xl px-4 py-10 text-sm text-emerald-900/50">
+          加载中…
+        </p>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-8">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-neutral-900">我的习惯</h1>
-          <p className="mt-1 text-xs text-neutral-500">今天是 {today}</p>
-        </div>
-        <div className="flex items-center gap-2">
+    <main className="habit-page-bg relative min-h-screen">
+      <div aria-hidden className="habit-page-photo pointer-events-none fixed inset-0" />
+      <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pb-14 pt-8">
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="bg-gradient-to-r from-emerald-700 via-teal-600 to-sky-600 bg-clip-text text-2xl font-semibold tracking-tight text-transparent">
+              我的习惯
+            </h1>
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1 text-xs text-emerald-800/70 ring-1 ring-white/80 backdrop-blur">
+              今天是 {today}
+            </p>
+          </div>
           <Link
             href="/settings"
-            className="rounded-xl border border-neutral-300 px-3 py-1.5 text-sm text-neutral-600"
+            className="rounded-full border border-white/80 bg-white/75 px-3.5 py-1.5 text-sm text-emerald-900/80 shadow-sm backdrop-blur transition hover:bg-white"
           >
             账号设置
           </Link>
-        </div>
-      </header>
+        </header>
 
-      {error ? (
-        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">
-          {error}
-        </p>
-      ) : null}
+        {error ? (
+          <p className="rounded-2xl bg-red-50/90 px-3 py-2 text-sm text-red-600 ring-1 ring-red-100 backdrop-blur">
+            {error}
+          </p>
+        ) : null}
 
-      <Stats
-        totalCheckIns={totalCheckIns}
-        todayDone={todayDone}
-        todayTotal={habits.length}
-        maxStreak={maxStreak}
-      />
-
-      {editing ? (
-        <AddHabitForm
-          key={editing.id}
-          mode="edit"
-          initial={{ name: editing.name, frequency: editing.frequency }}
-          habitCount={habits.length}
-          onSubmit={handleUpdate}
-          onCancel={() => setEditingId("")}
+        <Stats
+          totalCheckIns={totalCheckIns}
+          todayDone={todayDone}
+          todayTotal={habits.length}
+          maxStreak={maxStreak}
         />
-      ) : (
-        <AddHabitForm
-          mode="create"
-          habitCount={habits.length}
-          onSubmit={handleCreate}
+
+        {editing ? (
+          <AddHabitForm
+            key={editing.id}
+            mode="edit"
+            initial={{ name: editing.name, frequency: editing.frequency }}
+            habitCount={habits.length}
+            onSubmit={handleUpdate}
+            onCancel={() => setEditingId("")}
+          />
+        ) : (
+          <AddHabitForm
+            mode="create"
+            habitCount={habits.length}
+            onSubmit={handleCreate}
+          />
+        )}
+
+        <HabitList
+          habits={rows}
+          pendingId={pendingId}
+          onToggle={handleToggle}
+          onEdit={(habitId) => setEditingId(habitId)}
+          onDelete={handleDelete}
         />
-      )}
 
-      <HabitList
-        habits={rows}
-        pendingId={pendingId}
-        onToggle={handleToggle}
-        onEdit={(habitId) => setEditingId(habitId)}
-        onDelete={handleDelete}
-      />
-
-      <BadgeGrid totalCheckIns={totalCheckIns} maxStreak={maxStreak} />
+        <BadgeGrid totalCheckIns={totalCheckIns} maxStreak={maxStreak} />
+      </div>
     </main>
   );
 }
