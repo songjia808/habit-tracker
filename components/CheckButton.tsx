@@ -14,8 +14,8 @@ export default function CheckButton({ checked, disabled, onClick }: Props) {
       disabled={disabled}
       className={
         checked
-          ? "rounded-xl border border-brand bg-brand-light px-3 py-1.5 text-sm font-medium text-brand-dark transition disabled:opacity-60"
-          : "rounded-xl bg-brand px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand-dark disabled:opacity-60"
+          ? "rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-sm font-medium text-emerald-700 shadow-sm transition hover:bg-emerald-100 disabled:opacity-60"
+          : "rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-1.5 text-sm font-medium text-white shadow-sm transition hover:from-emerald-600 hover:to-teal-600 disabled:opacity-60"
       }
     >
       {checked ? "取消打卡" : "打卡"}

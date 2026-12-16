@@ -24,10 +24,12 @@ export default function Stats({
       {items.map((item) => (
         <div
           key={item.label}
-          className="rounded-2xl border border-neutral-200 bg-white p-4 text-center shadow-sm"
+          className="glass-card px-4 py-5 text-center transition duration-200 hover:-translate-y-0.5"
         >
-          <p className="text-2xl font-semibold text-brand">{item.value}</p>
-          <p className="mt-1 text-xs text-neutral-500">{item.label}</p>
+          <p className="bg-gradient-to-br from-emerald-600 to-teal-500 bg-clip-text text-2xl font-semibold text-transparent">
+            {item.value}
+          </p>
+          <p className="mt-1 text-xs text-emerald-900/45">{item.label}</p>
         </div>
       ))}
     </div>

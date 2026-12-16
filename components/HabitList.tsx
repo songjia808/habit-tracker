@@ -27,7 +27,7 @@ export default function HabitList({
 }: Props) {
   if (habits.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500">
+      <div className="glass-card border-dashed p-8 text-center text-sm text-emerald-900/50">
         还没有习惯，先添加一个
       </div>
     );
@@ -38,17 +38,22 @@ export default function HabitList({
       {habits.map((habit) => (
         <li
           key={habit.id}
-          className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm"
+          className="glass-card p-4 transition duration-200 hover:-translate-y-0.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-base font-medium text-neutral-900">
-                {habit.name}
-              </p>
-              <p className="mt-1 text-xs text-neutral-500">
-                {habit.frequency === "weekly" ? "每周" : "每日"} · 连续{" "}
-                {habit.streak} 天
-              </p>
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-sm font-semibold text-white shadow-sm">
+                {habit.name.slice(0, 1)}
+              </span>
+              <div>
+                <p className="text-base font-medium text-emerald-950">
+                  {habit.name}
+                </p>
+                <p className="mt-1 text-xs text-emerald-900/45">
+                  {habit.frequency === "weekly" ? "每周" : "每日"} · 连续{" "}
+                  {habit.streak} 天
+                </p>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <CheckButton
@@ -59,14 +64,14 @@ export default function HabitList({
               <button
                 type="button"
                 onClick={() => onEdit(habit.id)}
-                className="rounded-xl border border-neutral-300 px-3 py-1.5 text-sm text-neutral-600"
+                className="rounded-full border border-emerald-100 bg-white/70 px-3 py-1.5 text-sm text-emerald-900/70 transition hover:bg-white"
               >
                 编辑
               </button>
               <button
                 type="button"
                 onClick={() => onDelete(habit.id)}
-                className="rounded-xl border border-neutral-300 px-3 py-1.5 text-sm text-red-600"
+                className="rounded-full border border-rose-100 bg-white/70 px-3 py-1.5 text-sm text-rose-500 transition hover:bg-white"
               >
                 删除
               </button>

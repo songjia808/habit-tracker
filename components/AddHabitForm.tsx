@@ -62,21 +62,21 @@ export default function AddHabitForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm"
+      className="glass-card p-4"
     >
       <div className="flex flex-col gap-3 sm:flex-row">
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="习惯名称"
-          className="flex-1 rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-brand"
+          className="flex-1 rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-emerald-950 outline-none transition placeholder:text-emerald-900/30 focus:border-emerald-300 focus:bg-white"
         />
         <select
           value={frequency}
           onChange={(event) =>
             setFrequency(event.target.value === "weekly" ? "weekly" : "daily")
           }
-          className="rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-brand"
+          className="rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-emerald-950 outline-none transition focus:border-emerald-300 focus:bg-white"
         >
           <option value="daily">每日</option>
           <option value="weekly">每周</option>
@@ -84,7 +84,7 @@ export default function AddHabitForm({
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-xl bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-emerald-600 hover:to-teal-600 disabled:opacity-60"
         >
           {mode === "create" ? "添加习惯" : "保存修改"}
         </button>
@@ -92,13 +92,13 @@ export default function AddHabitForm({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-neutral-300 px-4 py-2 text-sm text-neutral-600"
+            className="rounded-xl border border-white/90 bg-white/70 px-4 py-2 text-sm text-emerald-900/70 transition hover:bg-white"
           >
             取消
           </button>
         ) : null}
       </div>
-      {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="mt-2 text-sm text-rose-500">{error}</p> : null}
     </form>
   );
 }
