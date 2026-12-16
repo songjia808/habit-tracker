@@ -1,0 +1,115 @@
+-- 打卡系统数据库结构
+-- 三张表（habits / check_ins / profiles）、十条 RLS 策略、avatar bucket
+-- 在 Supabase 控制台 SQL Editor 中整体执行一次即可。
+
+create extension if not exists "pgcrypto";
+
+-- ============ 表结构 ============
+
+create table if not exists public.habits (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 30),
+  frequency text not null default 'daily' check (frequency in ('daily', 'weekly')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists habits_user_id_idx on public.habits (user_id);
+
+create table if not exists public.check_ins (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  habit_id uuid not null references public.habits (id) on delete cascade,
+  check_date date not null,
+  created_at timestamptz not null default now(),
+  constraint check_ins_habit_date_unique unique (habit_id, check_date)
+);
+
+create index if not exists check_ins_user_id_idx on public.check_ins (user_id);
+create index if not exists check_ins_habit_id_idx on public.check_ins (habit_id);
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  nickname text not null check (char_length(nickname) between 1 and 20),
+  avatar_url text,
+  updated_at timestamptz not null default now()
+);
+
+-- ============ RLS：三张表开启，恰好十条策略 ============
+
+alter table public.habits enable row level security;
+alter table public.check_ins enable row level security;
+alter table public.profiles enable row level security;
+
+drop policy if exists "habits_select_own" on public.habits;
+drop policy if exists "habits_insert_own" on public.habits;
+drop policy if exists "habits_update_own" on public.habits;
+drop policy if exists "habits_delete_own" on public.habits;
+drop policy if exists "check_ins_select_own" on public.check_ins;
+drop policy if exists "check_ins_insert_own" on public.check_ins;
+drop policy if exists "check_ins_delete_own" on public.check_ins;
+drop policy if exists "profiles_select_own" on public.profiles;
+drop policy if exists "profiles_insert_own" on public.profiles;
+drop policy if exists "profiles_update_own" on public.profiles;
+
+create policy "habits_select_own" on public.habits
+  for select using (auth.uid() = user_id);
+
+create policy "habits_insert_own" on public.habits
+  for insert with check (auth.uid() = user_id);
+
+create policy "habits_update_own" on public.habits
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create policy "habits_delete_own" on public.habits
+  for delete using (auth.uid() = user_id);
+
+create policy "check_ins_select_own" on public.check_ins
+  for select using (auth.uid() = user_id);
+
+create policy "check_ins_insert_own" on public.check_ins
+  for insert with check (auth.uid() = user_id);
+
+create policy "check_ins_delete_own" on public.check_ins
+  for delete using (auth.uid() = user_id);
+
+create policy "profiles_select_own" on public.profiles
+  for select using (auth.uid() = id);
+
+create policy "profiles_insert_own" on public.profiles
+  for insert with check (auth.uid() = id);
+
+create policy "profiles_update_own" on public.profiles
+  for update using (auth.uid() = id) with check (auth.uid() = id);
+
+-- habits 的 update 只放开 name 与 frequency 两列
+revoke update on public.habits from anon, authenticated;
+grant update (name, frequency) on public.habits to authenticated;
+
+-- ============ avatar bucket ============
+
+insert into storage.buckets (id, name, public)
+values ('avatar', 'avatar', false)
+on conflict (id) do nothing;
+
+drop policy if exists "avatar_select_own" on storage.objects;
+drop policy if exists "avatar_insert_own" on storage.objects;
+drop policy if exists "avatar_update_own" on storage.objects;
+drop policy if exists "avatar_delete_own" on storage.objects;
+
+create policy "avatar_select_own" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'avatar' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create policy "avatar_insert_own" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'avatar' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create policy "avatar_update_own" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'avatar' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'avatar' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create policy "avatar_delete_own" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'avatar' and (storage.foldername(name))[1] = auth.uid()::text);
