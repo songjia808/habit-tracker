@@ -102,34 +102,15 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-100 px-4 py-10">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-emerald-50 px-4 py-10">
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-emerald-300/40 blur-3xl" />
-        <div className="absolute -right-24 top-10 h-80 w-80 rounded-full bg-teal-200/50 blur-3xl" />
-        <div className="absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-sky-200/50 blur-3xl" />
-        <svg
-          className="absolute inset-x-0 bottom-0 h-1/2 w-full"
-          viewBox="0 0 1440 720"
-          preserveAspectRatio="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <defs>
-            <linearGradient id="loginWave" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#6ee7b7" stopOpacity="0.5" />
-              <stop offset="100%" stopColor="#7dd3fc" stopOpacity="0.35" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M0 420 C 220 360 420 500 720 460 C 1000 424 1200 520 1440 460 L1440 720 L0 720 Z"
-            fill="url(#loginWave)"
-          />
-          <path
-            d="M0 540 C 260 480 520 600 800 560 C 1080 520 1260 610 1440 570 L1440 720 L0 720 Z"
-            fill="#ffffff"
-            fillOpacity="0.5"
-          />
-        </svg>
-        <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(circle_at_1px_1px,rgba(13,148,136,0.16)_1px,transparent_0)] [background-size:22px_22px]" />
+        <div
+          className="absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: "url('/login-bg.jpg')" }}
+        />
+        {/* 柔化遮罩：上淡下淡、中间透，既压住高光又保证文字与输入框清晰 */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/55 via-white/15 to-white/55" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.18),rgba(255,255,255,0.55))]" />
       </div>
 
       <div className="relative z-10 w-full max-w-md">
@@ -142,7 +123,7 @@ export default function LoginPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="mt-6 rounded-2xl border border-white/70 bg-white/90 p-6 shadow-xl shadow-emerald-900/10 backdrop-blur-sm"
+          className="mt-6 rounded-2xl border border-white/80 bg-white/95 p-6 shadow-xl shadow-emerald-900/10 backdrop-blur-sm"
         >
         <h2 className="text-base font-medium text-neutral-900">{TITLES[mode]}</h2>
 
