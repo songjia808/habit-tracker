@@ -287,6 +287,11 @@ export default function LoginPage() {
             {message ? (
               <p className="mt-3 rounded-xl bg-emerald-50/90 px-3 py-2 text-sm text-emerald-700">{message}</p>
             ) : null}
+            {mode === "forgot" && message ? (
+              <p className="mt-2 text-xs leading-relaxed text-emerald-900/50">
+                小提示：收到邮件后，把重置链接复制到浏览器地址栏打开更稳妥；部分邮箱客户端会自动预览链接，可能让一次性的链接提前失效。
+              </p>
+            ) : null}
 
             <div className="mt-6 border-t border-emerald-900/10 pt-4 text-center text-sm">
               {mode === "signin" ? (
