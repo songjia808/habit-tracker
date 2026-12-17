@@ -7,6 +7,17 @@
 
 ## 2026-12-17
 
+### fix: 修复找回密码成功后状态残留并统一重置页样式
+
+- **提交**：`c003900`（2 个文件，+360 / -71）
+- **改动**：
+  - `app/reset-password/page.tsx`：新增 `updated` 状态，渲染改为严格互斥的 `未校验 → updated → !hasSession → 表单` 三元链，成功后清空 `linkError` 并隐藏表单与"返回登录"，只保留绿色"密码已更新，请用新密码登录"与"去登录"；成功后 `history.replaceState` 清掉地址栏里的 `code`/token；把"已有会话"的判断提到 hash 错误参数之前，避免旧链接残留的 `#error=...` 被误判为失效；补齐到达形态（`?code=`、`#access_token&refresh_token`、`?token_hash`）；密码规则与登录页对齐（8 位以上、含字母与数字）；失败原因细分（新旧密码相同、长度不足、其他）；整体换成与登录页一致的柔和照片背景 + 玻璃卡片样式。
+  - 新增 `app/auth/confirm/page.tsx`：用 `token_hash` 走 `verifyOtp`，不依赖发起请求浏览器的 PKCE 校验串，兼容跨设备与跨浏览器；同时回落 `?code=`。
+- **原因**：旧页面只有"有无会话"一个判据，成功更新后 `signOut()` 让 `hasSession` 变 `false`，于是同时渲染出"密码已更新"和兜底的"重置链接无效或已过期"两条；且旧页面完全不解析 URL hash，Supabase 放在 hash 里的 `error_code`（如 `otp_expired`）被吞掉，所有失败都显示同一句笼统文案，掩盖了真实原因（PKCE 校验串丢失、链接已被消费、implicit 流程 token 未被识别）。
+- **影响**：成功态与失败态互斥；配置无需改动——实测 Site URL 已是线上域名、Redirect URLs 已含 `/reset-password`（用未授权域名测试会回落 Site URL 可证）。
+- **验证**：`npm run build` 通过；线上实测四种入口（无参数 / `#error_code=otp_expired` / `?code=bogus` / `?token_hash=bogus`）文案各自正确；登录后提交与原密码相同的密码得到"新密码不能与当前密码相同，请换一个"，提交新密码后仅显示成功态（无红字、无表单、无残留底部链接）；已登录时带 `#error=invalid` 访问不会被误判为失效。
+- **已知限制（暂不处理）**：Supabase 控制台的 Reset Password 邮件模板 Source 当前无法修改，且未配置自有 SMTP，因此**未切换到 `token_hash` 方案**，线上仍走默认 `{{ .ConfirmationURL }}` + PKCE 链路——即"必须在申请重置的同一浏览器中打开链接"这一限制仍然存在；`/auth/confirm` 页面已就绪，等模板可改时把链接换成 `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password` 即可启用跨浏览器重置，无需再改代码。
+
 ### feat: 登录页改为友好打卡风格并支持记住我
 
 - **提交**：`52288e2`（2 个文件，+213 / -90）
