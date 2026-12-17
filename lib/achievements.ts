@@ -49,3 +49,16 @@ export function unlockedBadgeCount(
   return BADGES.filter((badge) => isBadgeUnlocked(badge, maxStreak, totalCheckIns))
     .length;
 }
+
+/** 单个徽章的进度：当前值（不超过目标值）与百分比，用于进度条展示。 */
+export function badgeProgress(
+  badge: Badge,
+  maxStreak: number,
+  totalCheckIns: number
+): { current: number; target: number; percent: number; unlocked: boolean } {
+  const value = badge.kind === "streak" ? maxStreak : totalCheckIns;
+  const target = badge.threshold;
+  const current = Math.min(value, target);
+  const percent = Math.min(100, Math.round((current / target) * 100));
+  return { current, target, percent, unlocked: value >= target };
+}

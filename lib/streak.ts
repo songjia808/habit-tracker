@@ -31,3 +31,18 @@ export function calcStreak(checkDates: string[], today = todayString()): number 
   }
   return streak;
 }
+
+/** 返回 today 所在自然周（周一至周日）的 7 个日期字符串。 */
+export function weekDates(today = todayString()): string[] {
+  const [year, month, day] = today.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  const offset = (date.getDay() + 6) % 7; // 周一为 0
+  date.setDate(date.getDate() - offset);
+
+  const result: string[] = [];
+  for (let i = 0; i < 7; i += 1) {
+    result.push(todayString(date));
+    date.setDate(date.getDate() + 1);
+  }
+  return result;
+}

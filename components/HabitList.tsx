@@ -2,12 +2,20 @@
 
 import CheckButton from "@/components/CheckButton";
 
+export type WeekDot = {
+  label: string;
+  checked: boolean;
+  isToday: boolean;
+  future: boolean;
+};
+
 export type HabitRow = {
   id: string;
   name: string;
   frequency: string;
   streak: number;
   checkedToday: boolean;
+  week: WeekDot[];
 };
 
 type Props = {
@@ -38,17 +46,46 @@ export default function HabitList({
       {habits.map((habit) => (
         <li
           key={habit.id}
-          className="glass-card p-4 transition duration-200 hover:-translate-y-0.5"
+          className={
+            habit.checkedToday
+              ? "glass-card glass-card-done p-4 transition duration-200 hover:-translate-y-0.5"
+              : "glass-card p-4 transition duration-200 hover:-translate-y-0.5"
+          }
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-sm font-semibold text-white shadow-sm">
-                {habit.name.slice(0, 1)}
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                className={
+                  habit.checkedToday
+                    ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 text-sm font-semibold text-white shadow-sm shadow-emerald-500/30"
+                    : "flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/70 text-sm font-semibold text-emerald-600 ring-1 ring-emerald-200"
+                }
+              >
+                {habit.checkedToday ? (
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 12.5 9 17.5 20 6.5" />
+                  </svg>
+                ) : (
+                  habit.name.slice(0, 1)
+                )}
               </span>
-              <div>
-                <p className="text-base font-medium text-emerald-950">
-                  {habit.name}
-                </p>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p
+                    className={
+                      habit.checkedToday
+                        ? "text-base font-medium text-emerald-900/60 line-through decoration-emerald-300 decoration-1"
+                        : "text-base font-medium text-emerald-950"
+                    }
+                  >
+                    {habit.name}
+                  </p>
+                  {habit.checkedToday ? (
+                    <span className="rounded-full bg-emerald-100/90 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                      今天已完成
+                    </span>
+                  ) : null}
+                </div>
                 <p className="mt-1 text-xs text-emerald-900/45">
                   {habit.frequency === "weekly" ? "每周" : "每日"} · 连续{" "}
                   {habit.streak} 天
@@ -76,6 +113,38 @@ export default function HabitList({
                 删除
               </button>
             </div>
+          </div>
+
+          <div className="mt-3 flex items-center gap-1 border-t border-emerald-900/5 pt-2.5">
+            {habit.week.map((dot) => (
+              <div
+                key={dot.label}
+                className="flex flex-1 flex-col items-center gap-1"
+              >
+                <span
+                  className={
+                    dot.isToday
+                      ? "text-[10px] font-medium text-emerald-700"
+                      : "text-[10px] text-emerald-900/35"
+                  }
+                >
+                  {dot.label}
+                </span>
+                <span
+                  className={
+                    dot.checked
+                      ? dot.isToday
+                        ? "h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-300 ring-offset-1"
+                        : "h-2.5 w-2.5 rounded-full bg-emerald-400"
+                      : dot.future
+                        ? "h-2.5 w-2.5 rounded-full border border-dashed border-emerald-900/25"
+                        : dot.isToday
+                          ? "h-2.5 w-2.5 rounded-full bg-white ring-2 ring-emerald-400"
+                          : "h-2.5 w-2.5 rounded-full bg-emerald-900/15"
+                  }
+                />
+              </div>
+            ))}
           </div>
         </li>
       ))}

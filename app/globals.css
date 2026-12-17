@@ -56,3 +56,10 @@ body {
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
+
+/* 今天已打卡的习惯卡片：淡绿染色 + 绿色描边，一眼区分完成状态 */
+.glass-card-done {
+  border-color: rgba(167, 243, 208, 0.9);
+  background-color: rgba(236, 253, 245, 0.9);
+  box-shadow: 0 16px 34px -26px rgba(5, 150, 105, 0.75);
+}

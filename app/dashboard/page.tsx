@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { calcStreak, todayString } from "@/lib/streak";
+import { calcStreak, todayString, weekDates } from "@/lib/streak";
 import AddHabitForm, { type HabitFormValues } from "@/components/AddHabitForm";
 import HabitList, { type HabitRow } from "@/components/HabitList";
 import Stats from "@/components/Stats";
@@ -23,6 +23,7 @@ type CheckIn = {
 };
 
 const MAX_HABITS = 10;
+const WEEK_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -71,6 +72,8 @@ export default function DashboardPage() {
     load();
   }, [load]);
 
+  const week = useMemo(() => weekDates(today), [today]);
+
   const rows: HabitRow[] = useMemo(
     () =>
       habits.map((habit) => {
@@ -83,9 +86,15 @@ export default function DashboardPage() {
           frequency: habit.frequency,
           streak: calcStreak(dates, today),
           checkedToday: dates.includes(today),
+          week: week.map((date, index) => ({
+            label: WEEK_LABELS[index],
+            checked: dates.includes(date),
+            isToday: date === today,
+            future: date > today,
+          })),
         };
       }),
-    [habits, checkIns, today]
+    [habits, checkIns, today, week]
   );
 
   const totalCheckIns = checkIns.length;
