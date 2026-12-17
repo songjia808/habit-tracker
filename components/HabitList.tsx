@@ -2,6 +2,7 @@
 
 import CheckButton from "@/components/CheckButton";
 import type { CompletionRate } from "@/lib/completion";
+import { categoryOf } from "@/lib/categories";
 
 export type WeekDot = {
   label: string;
@@ -16,6 +17,7 @@ export type HabitRow = {
   id: string;
   name: string;
   frequency: string;
+  category: string;
   streak: number;
   checkedToday: boolean;
   week: WeekDot[];
@@ -96,26 +98,31 @@ export default function HabitList({
                 )}
               </span>
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <p
-                    className={
-                      habit.checkedToday
-                        ? "text-base font-medium text-emerald-900/60 line-through decoration-emerald-300 decoration-1"
-                        : "text-base font-medium text-emerald-950"
-                    }
+                <p
+                  className={
+                    habit.checkedToday
+                      ? "text-base font-medium text-emerald-900/70"
+                      : "text-base font-medium text-emerald-950"
+                  }
+                >
+                  {habit.name}
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-emerald-900/45">
+                  <span>
+                    {habit.frequency === "weekly" ? "每周" : "每日"} · 连续{" "}
+                    {habit.streak} 天
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] ring-1 ${categoryOf(habit.category).tag}`}
                   >
-                    {habit.name}
-                  </p>
+                    {categoryOf(habit.category).label}
+                  </span>
                   {habit.checkedToday ? (
                     <span className="rounded-full bg-emerald-100/90 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
                       今天已完成
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-1 text-xs text-emerald-900/45">
-                  {habit.frequency === "weekly" ? "每周" : "每日"} · 连续{" "}
-                  {habit.streak} 天
-                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">

@@ -1,15 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import {
+  CATEGORIES,
+  normalizeCategory,
+  type CategoryId,
+} from "@/lib/categories";
 
 export type HabitFormValues = {
   name: string;
   frequency: "daily" | "weekly";
+  category: CategoryId;
 };
 
 type Props = {
   mode: "create" | "edit";
-  initial?: { name: string; frequency: string };
+  initial?: { name: string; frequency: string; category?: string };
   habitCount: number;
   onSubmit: (values: HabitFormValues) => Promise<string | null>;
   onCancel?: () => void;
@@ -27,6 +33,9 @@ export default function AddHabitForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [frequency, setFrequency] = useState<"daily" | "weekly">(
     initial?.frequency === "weekly" ? "weekly" : "daily"
+  );
+  const [category, setCategory] = useState<CategoryId>(
+    normalizeCategory(initial?.category)
   );
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -46,7 +55,7 @@ export default function AddHabitForm({
     }
 
     setSubmitting(true);
-    const message = await onSubmit({ name: trimmed, frequency });
+    const message = await onSubmit({ name: trimmed, frequency, category });
     setSubmitting(false);
 
     if (message) {
@@ -56,6 +65,7 @@ export default function AddHabitForm({
     if (mode === "create") {
       setName("");
       setFrequency("daily");
+      setCategory("other");
     }
   }
 
@@ -71,6 +81,18 @@ export default function AddHabitForm({
           placeholder="习惯名称"
           className="flex-1 rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-emerald-950 outline-none transition placeholder:text-emerald-900/30 focus:border-emerald-300 focus:bg-white"
         />
+        <select
+          value={category}
+          onChange={(event) => setCategory(normalizeCategory(event.target.value))}
+          aria-label="习惯分类"
+          className="rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-emerald-950 outline-none transition focus:border-emerald-300 focus:bg-white"
+        >
+          {CATEGORIES.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
         <select
           value={frequency}
           onChange={(event) =>

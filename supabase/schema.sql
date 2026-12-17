@@ -11,10 +11,23 @@ create table if not exists public.habits (
   user_id uuid not null references auth.users (id) on delete cascade,
   name text not null check (char_length(name) between 1 and 30),
   frequency text not null default 'daily' check (frequency in ('daily', 'weekly')),
+  category text not null default 'other'
+    check (category in ('health', 'study', 'life', 'work', 'other')),
   created_at timestamptz not null default now()
 );
 
 create index if not exists habits_user_id_idx on public.habits (user_id);
+
+-- 旧版本建过的 habits 补分类列与约束（新库由上面的 create table 直接带上，重复执行也安全）
+alter table public.habits
+  add column if not exists category text not null default 'other';
+
+alter table public.habits
+  drop constraint if exists habits_category_check;
+
+alter table public.habits
+  add constraint habits_category_check
+  check (category in ('health', 'study', 'life', 'work', 'other'));
 
 create table if not exists public.check_ins (
   id uuid primary key default gen_random_uuid(),
@@ -82,9 +95,9 @@ create policy "profiles_insert_own" on public.profiles
 create policy "profiles_update_own" on public.profiles
   for update using (auth.uid() = id) with check (auth.uid() = id);
 
--- habits 的 update 只放开 name 与 frequency 两列
+-- habits 的 update 只放开 name / frequency / category 三列
 revoke update on public.habits from anon, authenticated;
-grant update (name, frequency) on public.habits to authenticated;
+grant update (name, frequency, category) on public.habits to authenticated;
 
 -- 表级 GRANT：RLS 之外还需要这一步，否则 authenticated 角色会被直接拒绝（42501）
 grant usage on schema public to anon, authenticated;

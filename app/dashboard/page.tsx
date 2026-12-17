@@ -17,6 +17,7 @@ import {
   monthPeriod,
   weekPeriod,
 } from "@/lib/completion";
+import { CATEGORIES, normalizeCategory } from "@/lib/categories";
 import AddHabitForm, { type HabitFormValues } from "@/components/AddHabitForm";
 import HabitList, { type HabitRow } from "@/components/HabitList";
 import Stats from "@/components/Stats";
@@ -28,6 +29,7 @@ type Habit = {
   id: string;
   name: string;
   frequency: string;
+  category: string;
   created_at: string;
 };
 
@@ -47,6 +49,7 @@ export default function DashboardPage() {
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [editingId, setEditingId] = useState("");
   const [pendingId, setPendingId] = useState("");
+  const [category, setCategory] = useState("all");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -67,7 +70,7 @@ export default function DashboardPage() {
     const [habitResult, checkResult] = await Promise.all([
       supabase
         .from("habits")
-        .select("id, name, frequency, created_at")
+        .select("*")
         .order("created_at", { ascending: true }),
       supabase.from("check_ins").select("habit_id, check_date"),
     ]);
@@ -105,6 +108,7 @@ export default function DashboardPage() {
           id: habit.id,
           name: habit.name,
           frequency: habit.frequency,
+          category: normalizeCategory(habit.category),
           streak: calcStreak(dates, today),
           checkedToday: dates.includes(today),
           week: week.map((date, index) => ({
@@ -138,6 +142,22 @@ export default function DashboardPage() {
   const maxStreak = rows.reduce((max, row) => Math.max(max, row.streak), 0);
   const editing = habits.find((habit) => habit.id === editingId);
 
+  // 分类筛选只作用于习惯列表；分类计数为 0 时自动回到"全部"
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    rows.forEach((row) => {
+      counts[row.category] = (counts[row.category] ?? 0) + 1;
+    });
+    return counts;
+  }, [rows]);
+
+  const activeCategory =
+    category === "all" || !categoryCounts[category] ? "all" : category;
+  const visibleRows =
+    activeCategory === "all"
+      ? rows
+      : rows.filter((row) => row.category === activeCategory);
+
   const heatmapDays = useMemo(() => {
     const counts = new Map<string, number>();
     checkIns.forEach((item) => {
@@ -160,6 +180,7 @@ export default function DashboardPage() {
       user_id: userId,
       name: values.name,
       frequency: values.frequency,
+      category: values.category,
     });
 
     if (insertError) return "保存失败，请稍后重试";
@@ -173,7 +194,11 @@ export default function DashboardPage() {
     const supabase = createClient();
     const { error: updateError } = await supabase
       .from("habits")
-      .update({ name: values.name, frequency: values.frequency })
+      .update({
+        name: values.name,
+        frequency: values.frequency,
+        category: values.category,
+      })
       .eq("id", editing.id);
 
     if (updateError) return "保存失败，请稍后重试";
@@ -297,7 +322,11 @@ export default function DashboardPage() {
           <AddHabitForm
             key={editing.id}
             mode="edit"
-            initial={{ name: editing.name, frequency: editing.frequency }}
+            initial={{
+              name: editing.name,
+              frequency: editing.frequency,
+              category: editing.category,
+            }}
             habitCount={habits.length}
             onSubmit={handleUpdate}
             onCancel={() => setEditingId("")}
@@ -310,8 +339,40 @@ export default function DashboardPage() {
           />
         )}
 
+        {habits.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCategory("all")}
+              className={
+                activeCategory === "all"
+                  ? "rounded-full bg-emerald-500 px-3 py-1 text-xs font-medium text-white shadow-sm shadow-emerald-500/30"
+                  : "rounded-full border border-white/80 bg-white/70 px-3 py-1 text-xs text-emerald-900/70 backdrop-blur transition hover:bg-white"
+              }
+            >
+              全部 {rows.length}
+            </button>
+            {CATEGORIES.filter((item) => categoryCounts[item.id]).map(
+              (item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setCategory(item.id)}
+                  className={
+                    activeCategory === item.id
+                      ? "rounded-full bg-emerald-500 px-3 py-1 text-xs font-medium text-white shadow-sm shadow-emerald-500/30"
+                      : "rounded-full border border-white/80 bg-white/70 px-3 py-1 text-xs text-emerald-900/70 backdrop-blur transition hover:bg-white"
+                  }
+                >
+                  {item.label} {categoryCounts[item.id]}
+                </button>
+              )
+            )}
+          </div>
+        ) : null}
+
         <HabitList
-          habits={rows}
+          habits={visibleRows}
           pendingId={pendingId}
           onToggle={handleToggle}
           onEdit={(habitId) => setEditingId(habitId)}
