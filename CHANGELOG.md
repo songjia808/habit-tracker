@@ -7,6 +7,20 @@
 
 ## 2026-12-17
 
+### feat: 习惯支持分类与按分类筛选
+
+- **提交**：`26e2bfc`（6 个文件，+185 / -22）
+- **改动**：
+  - `supabase/schema.sql`：`habits` 新增 `category text not null default 'other'` 与 `habits_category_check` 约束（`health` / `study` / `life` / `work` / `other`）；补充幂等的 `add column if not exists` 与约束重建，旧库重复执行也能升级；列级授权由 `update (name, frequency)` 扩到 `update (name, frequency, category)`，RLS 十条策略一条未动。
+  - 新增 `lib/categories.ts`：五个预设分类（健康 / 学习 / 生活 / 工作 / 其他）及标签配色，`normalizeCategory()` 把缺失或异常值统一收敛到"其他"，`categoryOf()` 取分类元数据。
+  - `components/AddHabitForm.tsx`：新建 / 编辑表单在"每日 / 每周"前新增分类下拉，提交值带上 `category`，创建成功后重置为"其他"。
+  - `components/HabitList.tsx`：`HabitRow` 增加 `category`，卡片显示分类小标签；**同时按用户反馈把"今天已完成"与分类标签从名称同一行移到名称下方的信息行，并去掉已完成名称的删除线**，完成态改由"左侧实心对勾 + 淡绿卡片 + 标签"表达。
+  - `app/dashboard/page.tsx`：读取习惯改为 `select("*")`（迁移前后都能打开页面），写入带上 `category`；新增分类筛选状态与计数，习惯列表上方渲染"全部 N / 分类 N"胶囊，选中分类计数归零时自动回到"全部"。
+  - `tailwind.config.ts`：`content` 增加 `./lib/**/*.{ts,tsx}`，让 `lib/categories.ts` 里的标签配色类能被扫到。
+- **原因**：习惯一多就无法按类型回看，也没有筛选；此外用户反馈已完成习惯的名称被一条删除线划过、"今天已完成"标签紧贴名称右侧，看起来像文字被划掉或错位。
+- **影响**：分类只作用于习惯列表的展示与筛选，连续天数、完成率、热力图、徽章口径不变；写入新增 `category` 列，需先执行迁移 SQL（用户已执行）；RLS 未放宽，`habits` 仍是只能改自己的行，且只能改 `name` / `frequency` / `category` 三列。
+- **验证**：`npm run build` 通过（`/dashboard` 6.97 kB）；Supabase 真实接口实测——插入 `category=study` 返回 201、`update category=work` 成功（列级授权生效）、非法值 `invalid` 被 `400 23514 habits_category_check` 拒绝、改他人行影响 0 行、删除临时习惯恢复原状；线上实测筛选胶囊"全部 1 / 其他 1"、卡片分类标签、表单五项下拉齐全；已完成卡片名称 `text-decoration-line: none`，两个标签均落在名称下方第二行。窄屏未取得真实截图（浏览器工具固定 1920 视口），按代码核对筛选行与信息行均 `flex-wrap`。
+
 ### feat: 看板增加本周与本月完成率
 
 - **提交**：`2b58a81`（4 个文件，+214 / -1）
