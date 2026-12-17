@@ -16,3 +16,6 @@ next-env.d.ts
 *.tsbuildinfo
 
 .trae/
+
+# 交作业用的功能截图，不进入仓库
+作业截图/
