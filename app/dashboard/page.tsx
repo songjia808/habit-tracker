@@ -11,11 +11,18 @@ import {
   todayString,
   weekDates,
 } from "@/lib/streak";
+import {
+  aggregateCompletion,
+  completionRate,
+  monthPeriod,
+  weekPeriod,
+} from "@/lib/completion";
 import AddHabitForm, { type HabitFormValues } from "@/components/AddHabitForm";
 import HabitList, { type HabitRow } from "@/components/HabitList";
 import Stats from "@/components/Stats";
 import BadgeGrid from "@/components/BadgeGrid";
 import CheckInHeatmap from "@/components/CheckInHeatmap";
+import CompletionRates from "@/components/CompletionRates";
 
 type Habit = {
   id: string;
@@ -85,6 +92,9 @@ export default function DashboardPage() {
   // 补打卡只允许最近 BACKFILL_DAYS 天，且不含今天（今天用打卡按钮）
   const backfillFloor = useMemo(() => shiftDate(today, -BACKFILL_DAYS), [today]);
 
+  const thisWeek = useMemo(() => weekPeriod(today), [today]);
+  const thisMonth = useMemo(() => monthPeriod(today), [today]);
+
   const rows: HabitRow[] = useMemo(
     () =>
       habits.map((habit) => {
@@ -106,9 +116,21 @@ export default function DashboardPage() {
             canBackfill:
               date >= backfillFloor && date < today && !dates.includes(date),
           })),
+          rates: {
+            week: completionRate(dates, habit.frequency, thisWeek, today),
+            month: completionRate(dates, habit.frequency, thisMonth, today),
+          },
         };
       }),
-    [habits, checkIns, today, week, backfillFloor]
+    [habits, checkIns, today, week, backfillFloor, thisWeek, thisMonth]
+  );
+
+  const overallRates = useMemo(
+    () => ({
+      week: aggregateCompletion(rows.map((row) => row.rates.week)),
+      month: aggregateCompletion(rows.map((row) => row.rates.month)),
+    }),
+    [rows]
   );
 
   const totalCheckIns = checkIns.length;
@@ -263,6 +285,12 @@ export default function DashboardPage() {
           todayDone={todayDone}
           todayTotal={habits.length}
           maxStreak={maxStreak}
+        />
+
+        <CompletionRates
+          week={overallRates.week}
+          month={overallRates.month}
+          hasHabits={habits.length > 0}
         />
 
         {editing ? (

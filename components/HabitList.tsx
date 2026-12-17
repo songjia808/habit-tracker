@@ -1,6 +1,7 @@
 "use client";
 
 import CheckButton from "@/components/CheckButton";
+import type { CompletionRate } from "@/lib/completion";
 
 export type WeekDot = {
   label: string;
@@ -18,6 +19,7 @@ export type HabitRow = {
   streak: number;
   checkedToday: boolean;
   week: WeekDot[];
+  rates: { week: CompletionRate; month: CompletionRate };
 };
 
 type Props = {
@@ -28,6 +30,26 @@ type Props = {
   onDelete: (habitId: string) => void;
   onBackfill: (habitId: string, date: string) => void;
 };
+
+function HabitRate({ label, rate }: { label: string; rate: CompletionRate }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span>{label}</span>
+      <span className="font-medium text-emerald-700">
+        {rate.percent === null ? "—" : `${rate.percent}%`}
+      </span>
+      <span className="inline-flex h-1 w-8 overflow-hidden rounded-full bg-emerald-900/10">
+        <span
+          className="block h-full rounded-full bg-emerald-400"
+          style={{ width: `${rate.percent ?? 0}%` }}
+        />
+      </span>
+      <span className="tabular-nums text-emerald-900/35">
+        {rate.percent === null ? "暂无" : `${rate.done}/${rate.expected}${rate.unit}`}
+      </span>
+    </span>
+  );
+}
 
 export default function HabitList({
   habits,
@@ -169,6 +191,11 @@ export default function HabitList({
                 点虚线圆圈可补打卡（限最近 2 天）
               </p>
             ) : null}
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-emerald-900/45">
+            <HabitRate label="本周" rate={habit.rates.week} />
+            <HabitRate label="本月" rate={habit.rates.month} />
           </div>
         </li>
       ))}
