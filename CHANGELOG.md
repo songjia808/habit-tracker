@@ -7,6 +7,18 @@
 
 ## 2026-12-17
 
+### feat: 看板增加本周与本月完成率
+
+- **提交**：`2b58a81`（4 个文件，+214 / -1）
+- **改动**：
+  - 新增 `lib/completion.ts`：纯函数 `weekPeriod()`（周一至周日）、`monthPeriod()`（当月 1 日至月末）、`elapsedEnd()`（取周期结束日与今天的较早者）、`daysBetween()`、`weeksBetween()`、`completionRate()`、`aggregateCompletion()`；只依赖 `lib/streak.ts` 的 `todayString` / `shiftDate` / `weekDates`，与连续天数、热力图同源。
+  - 新增 `components/CompletionRates.tsx`：整体完成率卡片，本周 / 本月两行，每行"百分比 + 细进度条 + `2/4` 分数"；没有习惯时显示"还没有习惯，添加后开始统计"，应完成数为 0 时显示"— / 暂无"。
+  - `components/HabitList.tsx`：`HabitRow` 增加 `rates`，习惯卡底部追加"本周 50% ▬ 2/4天 · 本月 12% ▬ 2/17天"；外层 `flex-wrap`，窄屏自动换行不挤压。
+  - `app/dashboard/page.tsx`：计算本周 / 本月周期与每个习惯的两档完成率，并用 `aggregateCompletion()` 汇总出整体值。
+- **原因**：看板此前只有"今日完成"和连续天数，看不出本周、本月整体坚持得怎么样，也看不出单个习惯的完成质量。
+- **影响**：口径为——只统计已经过去的部分（今天算在内、未来不计）；每日习惯应完成数按已过去天数、每周习惯按已过去自然周数，已完成数一律来自 `check_ins`（补打卡同样计入）；整体完成率取 `done` 之和 ÷ `expected` 之和，而非各自百分比的算术平均。应完成数为 0 时 `percent` 返回 `null`，不会出现 NaN 或 0/0。未改库表、未新增依赖。
+- **验证**：`npm run build` 通过（`/dashboard` 6.46 kB）；把 `lib/streak.ts` + `lib/completion.ts` 单独 `tsc` 编译后用 node 跑用例，覆盖每日习惯本周 2/4 → 50%、本月 2/17 → 12%、本周无打卡 0/4 → 0%、每周习惯本周 1/1 → 100%、每周习惯跨周 2/3 → 67%、周期全在未来 → `null`、空习惯列表 `aggregateCompletion([])` → `null`；线上实测整体卡与习惯卡数值一致（本周 50% 2/4、本月 12% 2/17），页面无 NaN。窄屏未取得真实截图（浏览器工具固定 1920 视口），按代码核对：整体行是固定宽度标签 + `flex-1` 进度条，习惯行 `flex-wrap`。
+
 ### feat: 看板增加打卡热力图与最近两天补打卡
 
 - **提交**：`977c483`（4 个文件，+205 / -32）
