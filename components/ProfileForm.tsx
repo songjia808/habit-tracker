@@ -132,29 +132,27 @@ export default function ProfileForm() {
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-neutral-200 bg-white p-6 text-sm text-neutral-500">
-        加载中…
-      </div>
+      <div className="glass-card p-6 text-sm text-emerald-900/50">加载中…</div>
     );
   }
 
   return (
-    <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
-      <div className="flex items-center gap-4">
+    <div className="glass-card p-5">
+      <div className="flex flex-wrap items-center gap-4">
         {avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={avatarUrl}
             alt="头像"
-            className="h-16 w-16 rounded-full border border-neutral-200 object-cover"
+            className="h-16 w-16 rounded-full object-cover ring-2 ring-white shadow-sm"
           />
         ) : (
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-light text-sm text-brand-dark">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/70 text-xs text-emerald-600 ring-1 ring-emerald-200">
             无头像
           </div>
         )}
         <div>
-          <label className="inline-block cursor-pointer rounded-xl border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700">
+          <label className="inline-block cursor-pointer rounded-full border border-emerald-100 bg-white/70 px-3.5 py-1.5 text-sm text-emerald-900/70 transition hover:bg-white">
             {uploading ? "上传中…" : "上传头像"}
             <input
               type="file"
@@ -163,33 +161,35 @@ export default function ProfileForm() {
               className="hidden"
             />
           </label>
-          <p className="mt-1 text-xs text-neutral-500">头像需小于 2MB</p>
+          <p className="mt-1 text-xs text-emerald-900/45">头像需小于 2MB</p>
         </div>
       </div>
 
-      <p className="mt-4 text-xs text-neutral-500">登录邮箱：{email}</p>
+      <p className="mt-4 rounded-2xl bg-white/60 px-3 py-2 text-xs text-emerald-900/50 ring-1 ring-white/80">
+        登录邮箱：<span className="text-emerald-900/70">{email}</span>
+      </p>
 
       <form onSubmit={handleSaveNickname} className="mt-4 flex flex-col gap-3">
-        <label className="text-sm text-neutral-700" htmlFor="nickname">
+        <label className="text-sm text-emerald-900/70" htmlFor="nickname">
           昵称
         </label>
         <input
           id="nickname"
           value={nickname}
           onChange={(event) => setNickname(event.target.value)}
-          className="rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-brand"
+          className="rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-emerald-950 outline-none transition focus:border-emerald-300 focus:bg-white"
         />
         <button
           type="submit"
           disabled={saving}
-          className="w-fit rounded-xl bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-dark disabled:opacity-60"
+          className="w-fit rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-emerald-600 hover:to-teal-600 disabled:opacity-60"
         >
           保存昵称
         </button>
       </form>
 
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
-      {message ? <p className="mt-3 text-sm text-brand">{message}</p> : null}
+      {error ? <p className="mt-3 text-sm text-rose-500">{error}</p> : null}
+      {message ? <p className="mt-3 text-sm text-emerald-600">{message}</p> : null}
     </div>
   );
 }
