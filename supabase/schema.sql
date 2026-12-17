@@ -81,7 +81,15 @@ create policy "check_ins_select_own" on public.check_ins
   for select using (auth.uid() = user_id);
 
 create policy "check_ins_insert_own" on public.check_ins
-  for insert with check (auth.uid() = user_id);
+  for insert with check (
+    auth.uid() = user_id
+    and exists (
+      select 1
+      from public.habits h
+      where h.id = check_ins.habit_id
+        and h.user_id = auth.uid()
+    )
+  );
 
 create policy "check_ins_delete_own" on public.check_ins
   for delete using (auth.uid() = user_id);
