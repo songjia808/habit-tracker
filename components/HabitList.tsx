@@ -4,9 +4,11 @@ import CheckButton from "@/components/CheckButton";
 
 export type WeekDot = {
   label: string;
+  date: string;
   checked: boolean;
   isToday: boolean;
   future: boolean;
+  canBackfill: boolean;
 };
 
 export type HabitRow = {
@@ -24,6 +26,7 @@ type Props = {
   onToggle: (habitId: string, checkedToday: boolean) => void;
   onEdit: (habitId: string) => void;
   onDelete: (habitId: string) => void;
+  onBackfill: (habitId: string, date: string) => void;
 };
 
 export default function HabitList({
@@ -32,6 +35,7 @@ export default function HabitList({
   onToggle,
   onEdit,
   onDelete,
+  onBackfill,
 }: Props) {
   if (habits.length === 0) {
     return (
@@ -115,36 +119,56 @@ export default function HabitList({
             </div>
           </div>
 
-          <div className="mt-3 flex items-center gap-1 border-t border-emerald-900/5 pt-2.5">
-            {habit.week.map((dot) => (
-              <div
-                key={dot.label}
-                className="flex flex-1 flex-col items-center gap-1"
-              >
-                <span
-                  className={
-                    dot.isToday
-                      ? "text-[10px] font-medium text-emerald-700"
-                      : "text-[10px] text-emerald-900/35"
-                  }
-                >
-                  {dot.label}
-                </span>
-                <span
-                  className={
-                    dot.checked
-                      ? dot.isToday
-                        ? "h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-300 ring-offset-1"
-                        : "h-2.5 w-2.5 rounded-full bg-emerald-400"
-                      : dot.future
-                        ? "h-2.5 w-2.5 rounded-full border border-dashed border-emerald-900/25"
-                        : dot.isToday
-                          ? "h-2.5 w-2.5 rounded-full bg-white ring-2 ring-emerald-400"
-                          : "h-2.5 w-2.5 rounded-full bg-emerald-900/15"
-                  }
-                />
-              </div>
-            ))}
+          <div className="mt-3 border-t border-emerald-900/5 pt-2.5">
+            <div className="flex items-center gap-1">
+              {habit.week.map((dot) => {
+                const dotClass = dot.checked
+                  ? dot.isToday
+                    ? "h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-300 ring-offset-1"
+                    : "h-2.5 w-2.5 rounded-full bg-emerald-400"
+                  : dot.future
+                    ? "h-2.5 w-2.5 rounded-full border border-dashed border-emerald-900/25"
+                    : dot.isToday
+                      ? "h-2.5 w-2.5 rounded-full bg-white ring-2 ring-emerald-400"
+                      : dot.canBackfill
+                        ? "h-2.5 w-2.5 rounded-full border border-dashed border-emerald-500/70 bg-white"
+                        : "h-2.5 w-2.5 rounded-full bg-emerald-900/15";
+
+                return (
+                  <div
+                    key={dot.date}
+                    className="flex flex-1 flex-col items-center gap-1"
+                  >
+                    <span
+                      className={
+                        dot.isToday
+                          ? "text-[10px] font-medium text-emerald-700"
+                          : "text-[10px] text-emerald-900/35"
+                      }
+                    >
+                      {dot.label}
+                    </span>
+                    {dot.canBackfill ? (
+                      <button
+                        type="button"
+                        onClick={() => onBackfill(habit.id, dot.date)}
+                        disabled={pendingId === habit.id}
+                        title={`补打卡 ${dot.date}`}
+                        aria-label={`补打卡 ${dot.date}`}
+                        className={`${dotClass} transition hover:scale-125 hover:border-emerald-500 hover:bg-emerald-100 disabled:opacity-50`}
+                      />
+                    ) : (
+                      <span className={dotClass} />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {habit.week.some((dot) => dot.canBackfill) ? (
+              <p className="mt-1.5 text-right text-[10px] text-emerald-900/35">
+                点虚线圆圈可补打卡（限最近 2 天）
+              </p>
+            ) : null}
           </div>
         </li>
       ))}

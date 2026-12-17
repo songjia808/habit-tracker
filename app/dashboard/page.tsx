@@ -4,11 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { calcStreak, todayString, weekDates } from "@/lib/streak";
+import {
+  calcStreak,
+  heatmapDates,
+  shiftDate,
+  todayString,
+  weekDates,
+} from "@/lib/streak";
 import AddHabitForm, { type HabitFormValues } from "@/components/AddHabitForm";
 import HabitList, { type HabitRow } from "@/components/HabitList";
 import Stats from "@/components/Stats";
 import BadgeGrid from "@/components/BadgeGrid";
+import CheckInHeatmap from "@/components/CheckInHeatmap";
 
 type Habit = {
   id: string;
@@ -24,6 +31,7 @@ type CheckIn = {
 
 const MAX_HABITS = 10;
 const WEEK_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
+const BACKFILL_DAYS = 2;
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -74,6 +82,9 @@ export default function DashboardPage() {
 
   const week = useMemo(() => weekDates(today), [today]);
 
+  // 补打卡只允许最近 BACKFILL_DAYS 天，且不含今天（今天用打卡按钮）
+  const backfillFloor = useMemo(() => shiftDate(today, -BACKFILL_DAYS), [today]);
+
   const rows: HabitRow[] = useMemo(
     () =>
       habits.map((habit) => {
@@ -88,19 +99,36 @@ export default function DashboardPage() {
           checkedToday: dates.includes(today),
           week: week.map((date, index) => ({
             label: WEEK_LABELS[index],
+            date,
             checked: dates.includes(date),
             isToday: date === today,
             future: date > today,
+            canBackfill:
+              date >= backfillFloor && date < today && !dates.includes(date),
           })),
         };
       }),
-    [habits, checkIns, today, week]
+    [habits, checkIns, today, week, backfillFloor]
   );
 
   const totalCheckIns = checkIns.length;
   const todayDone = rows.filter((row) => row.checkedToday).length;
   const maxStreak = rows.reduce((max, row) => Math.max(max, row.streak), 0);
   const editing = habits.find((habit) => habit.id === editingId);
+
+  const heatmapDays = useMemo(() => {
+    const counts = new Map<string, number>();
+    checkIns.forEach((item) => {
+      counts.set(item.check_date, (counts.get(item.check_date) ?? 0) + 1);
+    });
+    return heatmapDates(today, 12).map((day) => ({
+      date: day.date,
+      future: day.future,
+      count: counts.get(day.date) ?? 0,
+    }));
+  }, [checkIns, today]);
+
+  const heatmapActiveDays = heatmapDays.filter((day) => day.count > 0).length;
 
   async function handleCreate(values: HabitFormValues): Promise<string | null> {
     if (habits.length >= MAX_HABITS) return "最多添加 10 个习惯";
@@ -176,6 +204,22 @@ export default function DashboardPage() {
     setPendingId("");
   }
 
+  // 补打卡：仅为最近 BACKFILL_DAYS 天的漏打日期写入，date 已由 UI 限制在该区间
+  async function handleBackfill(habitId: string, date: string) {
+    if (date >= today || date < shiftDate(today, -BACKFILL_DAYS)) return;
+
+    setPendingId(habitId);
+    const supabase = createClient();
+    const { error: insertError } = await supabase
+      .from("check_ins")
+      .insert({ user_id: userId, habit_id: habitId, check_date: date });
+    if (insertError && insertError.code !== "23505") {
+      setError("补打卡失败，请稍后重试");
+    }
+    await load();
+    setPendingId("");
+  }
+
   if (loading) {
     return (
       <main className="habit-page-bg relative min-h-screen">
@@ -244,7 +288,10 @@ export default function DashboardPage() {
           onToggle={handleToggle}
           onEdit={(habitId) => setEditingId(habitId)}
           onDelete={handleDelete}
+          onBackfill={handleBackfill}
         />
+
+        <CheckInHeatmap days={heatmapDays} activeDays={heatmapActiveDays} />
 
         <BadgeGrid totalCheckIns={totalCheckIns} maxStreak={maxStreak} />
       </div>

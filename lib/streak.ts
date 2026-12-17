@@ -46,3 +46,30 @@ export function weekDates(today = todayString()): string[] {
   }
   return result;
 }
+
+/** 返回截止 today（含）的最近 count 天日期，按从早到晚排列。 */
+export function recentDates(today = todayString(), count = 14): string[] {
+  const result: string[] = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    result.push(shiftDate(today, -i));
+  }
+  return result;
+}
+
+/**
+ * 热力图日期轴：以 today 所在周的周一为最后一列，向前取 weeks 列，共 weeks × 7 天；
+ * 晚于 today 的日期标记为 future，用于占位。
+ */
+export function heatmapDates(
+  today = todayString(),
+  weeks = 12
+): { date: string; future: boolean }[] {
+  const monday = weekDates(today)[0];
+  const start = shiftDate(monday, -(weeks - 1) * 7);
+  const result: { date: string; future: boolean }[] = [];
+  for (let i = 0; i < weeks * 7; i += 1) {
+    const date = shiftDate(start, i);
+    result.push({ date, future: date > today });
+  }
+  return result;
+}
