@@ -7,6 +7,18 @@
 
 ## 2026-12-17
 
+### feat: 看板增加打卡热力图与最近两天补打卡
+
+- **提交**：`977c483`（4 个文件，+205 / -32）
+- **改动**：
+  - `lib/streak.ts`：新增纯函数 `heatmapDates()`，取 `weekDates()` 的周一作为最后一列，向前共 `weeks × 7` 天，并把晚于今天的日期标记为 `future` 占位；同时补充 `recentDates()`。
+  - 新增 `components/CheckInHeatmap.tsx`：玻璃卡片内的 12 周 × 7 天热力图，4 档绿色深浅（0 / 1 / 2–3 / 4+），左轴只标"一 / 三 / 五 / 日"，底部"少 ▢▢▢ 多"图例，标题右侧显示"最近 12 周 · 有打卡 N 天"；容器用 `grid-flow-col` + `grid-rows-7`，外层 `overflow-x-auto`，格子 `h-3 w-3`（初版 2.5 在桌面上偏小，部署后放大一档），窄屏可横向滑动。
+  - `components/HabitList.tsx`：`WeekDot` 增加 `date` 与 `canBackfill`；可补打卡的圆点渲染为虚线描边按钮（`title` / `aria-label` 为"补打卡 日期"），卡片下方给出"点虚线圆圈可补打卡（限最近 2 天）"提示。
+  - `app/dashboard/page.tsx`：新增常量 `BACKFILL_DAYS = 2` 与 `backfillFloor`，点阵中算出 `canBackfill`（最近 2 天、不含今天、且当天无记录）；新增 `handleBackfill()` 写入 `check_ins`，函数内再次校验日期区间；新增 `heatmapDays` / `heatmapActiveDays` 汇总，并在习惯列表下方渲染热力图。
+- **原因**：原看板只能看到"今天是否完成"和本周七天，回看不出哪天断过；漏打卡后也没有补救入口，连续天数会被动归零。
+- **影响**：补打卡写入真实 `check_ins` 行，因此连续天数、本周点阵、统计、热力图共用同一口径（`calcStreak` + 读取时计算），不存在"补了却不连续"的错位；同日唯一约束 `(user_id, habit_id, check_date)` 照旧，重复写入返回 409 `23505`，前端静默忽略。指标仍未落库，未新增依赖，未改 `schema.sql`。
+- **验证**：`npm run build` 通过（`/dashboard` 5.64 kB）；Supabase 真实接口实测——本人补打卡 insert 201、冒充他人 `user_id` insert 403 `42501 new row violates row-level security policy`、同日重复 insert 409 `23505`、按他人 `user_id` 条件删除影响 0 行、删除本人行成功、查询他人记录返回 `[]` 且本人可见行中非本人行数为 0，说明 RLS 与列级授权下补打卡只对本人可用；线上实测补打卡 2026-12-16 后连续天数 1 → 2、热力图"有打卡 1 天 → 2 天"、圆点变实心绿、顶部统计同步为 2；格子放大一档后重新部署，线上 CSS `bad87805278d7930.css` 已含 `.h-3` / `.w-3`。窄屏（375px）仍未取得真实截图（浏览器工具固定 1920 视口），按代码核对无固定宽度、网格容器可横向滚动。
+
 ### feat: 看板增加完成态、本周点阵与徽章进度
 
 - **提交**：`（本次）`（6 个文件，+167 / -16）
