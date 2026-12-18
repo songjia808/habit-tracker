@@ -80,6 +80,22 @@ export default function LoginPage() {
         email: email.trim(),
         password,
       });
+
+      // 手机键盘/密码管理器偶尔会在首尾留下不可见空格：失败后用去空格版本再试一次
+      if (signInError && password !== password.trim()) {
+        const { error: retryError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password: password.trim(),
+        });
+        setSubmitting(false);
+        if (retryError) {
+          setError("邮箱或密码不正确，密码首尾可能有空格，请删除后重新输入");
+          return;
+        }
+        router.replace("/dashboard");
+        return;
+      }
+
       setSubmitting(false);
       if (signInError) {
         setError("邮箱或密码不正确");
@@ -191,6 +207,10 @@ export default function LoginPage() {
               type="email"
               required
               autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="email"
               placeholder="you@example.com"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -208,6 +228,9 @@ export default function LoginPage() {
                     type={showPassword ? "text" : "password"}
                     required
                     autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     className="w-full rounded-2xl border border-emerald-900/10 bg-white/90 px-4 py-2.5 pr-12 text-sm text-emerald-950 outline-none transition placeholder:text-emerald-900/30 focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
