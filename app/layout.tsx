@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "打卡系统",
+  title: "习惯打卡",
   description: "习惯打卡应用",
 };
 

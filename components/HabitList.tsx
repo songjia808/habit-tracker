@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import CheckButton from "@/components/CheckButton";
 import type { CompletionRate } from "@/lib/completion";
 import { categoryOf } from "@/lib/categories";
@@ -33,24 +34,9 @@ type Props = {
   onBackfill: (habitId: string, date: string) => void;
 };
 
-function HabitRate({ label, rate }: { label: string; rate: CompletionRate }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span>{label}</span>
-      <span className="font-medium text-emerald-700">
-        {rate.percent === null ? "—" : `${rate.percent}%`}
-      </span>
-      <span className="inline-flex h-1 w-8 overflow-hidden rounded-full bg-emerald-900/10">
-        <span
-          className="block h-full rounded-full bg-emerald-400"
-          style={{ width: `${rate.percent ?? 0}%` }}
-        />
-      </span>
-      <span className="tabular-nums text-emerald-900/35">
-        {rate.percent === null ? "暂无" : `${rate.done}/${rate.expected}${rate.unit}`}
-      </span>
-    </span>
-  );
+function rateText(label: string, rate: CompletionRate): string {
+  const percent = rate.percent === null ? "—" : `${rate.percent}%`;
+  return `${label} ${percent}`;
 }
 
 export default function HabitList({
@@ -61,151 +47,181 @@ export default function HabitList({
   onDelete,
   onBackfill,
 }: Props) {
+  // 行内二次确认，避免原生 window.confirm 无法在样式与截图中体现
+  const [confirmId, setConfirmId] = useState("");
+
   if (habits.length === 0) {
     return (
-      <div className="glass-card border-dashed p-8 text-center text-sm text-emerald-900/50">
+      <div className="panel border-dashed p-6 text-center text-[15px] text-slate-500">
         还没有习惯，先添加一个
       </div>
     );
   }
 
+  const showBackfillHint = habits.some((habit) =>
+    habit.week.some((dot) => dot.canBackfill)
+  );
+
   return (
-    <ul className="flex flex-col gap-3">
-      {habits.map((habit) => (
-        <li
-          key={habit.id}
-          className={
-            habit.checkedToday
-              ? "glass-card glass-card-done p-4 transition duration-200 hover:-translate-y-0.5"
-              : "glass-card p-4 transition duration-200 hover:-translate-y-0.5"
-          }
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span
-                className={
-                  habit.checkedToday
-                    ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 text-sm font-semibold text-white shadow-sm shadow-emerald-500/30"
-                    : "flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/70 text-sm font-semibold text-emerald-600 ring-1 ring-emerald-200"
-                }
-              >
-                {habit.checkedToday ? (
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M4 12.5 9 17.5 20 6.5" />
-                  </svg>
-                ) : (
-                  habit.name.slice(0, 1)
-                )}
-              </span>
-              <div className="min-w-0">
-                <p
+    <div className="flex flex-col gap-2">
+      {showBackfillHint ? (
+        <p className="text-right text-xs text-slate-500">
+          点虚线圆圈可补打卡（限最近 2 天）
+        </p>
+      ) : null}
+
+      <ul className="flex flex-col gap-2.5">
+        {habits.map((habit) => {
+          const category = categoryOf(habit.category);
+          return (
+            <li
+              key={habit.id}
+              className={
+                habit.checkedToday
+                  ? "panel panel-done px-4 py-3 transition duration-200 hover:-translate-y-0.5"
+                  : "panel px-4 py-3 transition duration-200 hover:-translate-y-0.5"
+              }
+            >
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                <span
                   className={
                     habit.checkedToday
-                      ? "text-base font-medium text-emerald-900/70"
-                      : "text-base font-medium text-emerald-950"
+                      ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-sm font-semibold text-white shadow-sm shadow-emerald-500/30"
+                      : "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-sm font-semibold text-slate-500 ring-1 ring-slate-200"
                   }
                 >
-                  {habit.name}
-                </p>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-emerald-900/45">
-                  <span>
-                    {habit.frequency === "weekly" ? "每周" : "每日"} · 连续{" "}
-                    {habit.streak} 天
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] ring-1 ${categoryOf(habit.category).tag}`}
-                  >
-                    {categoryOf(habit.category).label}
-                  </span>
                   {habit.checkedToday ? (
-                    <span className="rounded-full bg-emerald-100/90 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-                      今天已完成
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <CheckButton
-                checked={habit.checkedToday}
-                disabled={pendingId === habit.id}
-                onClick={() => onToggle(habit.id, habit.checkedToday)}
-              />
-              <button
-                type="button"
-                onClick={() => onEdit(habit.id)}
-                className="rounded-full border border-emerald-100 bg-white/70 px-3 py-1.5 text-sm text-emerald-900/70 transition hover:bg-white"
-              >
-                编辑
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete(habit.id)}
-                className="rounded-full border border-rose-100 bg-white/70 px-3 py-1.5 text-sm text-rose-500 transition hover:bg-white"
-              >
-                删除
-              </button>
-            </div>
-          </div>
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M4 12.5 9 17.5 20 6.5" />
+                    </svg>
+                  ) : (
+                    habit.name.slice(0, 1)
+                  )}
+                </span>
 
-          <div className="mt-3 border-t border-emerald-900/5 pt-2.5">
-            <div className="flex items-center gap-1">
-              {habit.week.map((dot) => {
-                const dotClass = dot.checked
-                  ? dot.isToday
-                    ? "h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-300 ring-offset-1"
-                    : "h-2.5 w-2.5 rounded-full bg-emerald-400"
-                  : dot.future
-                    ? "h-2.5 w-2.5 rounded-full border border-dashed border-emerald-900/25"
-                    : dot.isToday
-                      ? "h-2.5 w-2.5 rounded-full bg-white ring-2 ring-emerald-400"
-                      : dot.canBackfill
-                        ? "h-2.5 w-2.5 rounded-full border border-dashed border-emerald-500/70 bg-white"
-                        : "h-2.5 w-2.5 rounded-full bg-emerald-900/15";
-
-                return (
-                  <div
-                    key={dot.date}
-                    className="flex flex-1 flex-col items-center gap-1"
-                  >
-                    <span
+                <div className="min-w-0 flex-1 basis-36">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p
                       className={
-                        dot.isToday
-                          ? "text-[10px] font-medium text-emerald-700"
-                          : "text-[10px] text-emerald-900/35"
+                        habit.checkedToday
+                          ? "truncate text-[15px] font-medium text-slate-400"
+                          : "truncate text-[15px] font-medium text-slate-900"
                       }
                     >
-                      {dot.label}
+                      {habit.name}
+                    </p>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs ring-1 ${category.tag}`}
+                    >
+                      {category.label}
                     </span>
-                    {dot.canBackfill ? (
+                    {habit.checkedToday ? (
+                      <span className="shrink-0 rounded-full bg-emerald-100/90 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                        今天已完成
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 truncate text-[13px] text-slate-500">
+                    {habit.frequency === "weekly" ? "每周" : "每日"} · 连续{" "}
+                    {habit.streak} 天 · {rateText("本周", habit.rates.week)} ·{" "}
+                    {rateText("本月", habit.rates.month)}
+                  </p>
+                </div>
+
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                  <CheckButton
+                    checked={habit.checkedToday}
+                    disabled={pendingId === habit.id}
+                    onClick={() => onToggle(habit.id, habit.checkedToday)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onEdit(habit.id)}
+                    className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[13px] text-slate-600 transition hover:bg-white"
+                  >
+                    编辑
+                  </button>
+                  {confirmId === habit.id ? (
+                    <>
                       <button
                         type="button"
-                        onClick={() => onBackfill(habit.id, dot.date)}
-                        disabled={pendingId === habit.id}
-                        title={`补打卡 ${dot.date}`}
-                        aria-label={`补打卡 ${dot.date}`}
-                        className={`${dotClass} transition hover:scale-125 hover:border-emerald-500 hover:bg-emerald-100 disabled:opacity-50`}
-                      />
-                    ) : (
-                      <span className={dotClass} />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            {habit.week.some((dot) => dot.canBackfill) ? (
-              <p className="mt-1.5 text-right text-[10px] text-emerald-900/35">
-                点虚线圆圈可补打卡（限最近 2 天）
-              </p>
-            ) : null}
-          </div>
+                        onClick={() => {
+                          setConfirmId("");
+                          onDelete(habit.id);
+                        }}
+                        title="删除后该习惯的所有打卡记录会一并清除"
+                        className="rounded-full bg-rose-500 px-3 py-1.5 text-[13px] font-medium text-white transition hover:bg-rose-600"
+                      >
+                        确认删除
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmId("")}
+                        className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[13px] text-slate-600 transition hover:bg-slate-50"
+                      >
+                        取消
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmId(habit.id)}
+                      className="rounded-full border border-rose-100 bg-white px-3 py-1.5 text-[13px] text-rose-500 transition hover:bg-rose-50"
+                    >
+                      删除
+                    </button>
+                  )}
+                </div>
+              </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-emerald-900/45">
-            <HabitRate label="本周" rate={habit.rates.week} />
-            <HabitRate label="本月" rate={habit.rates.month} />
-          </div>
-        </li>
-      ))}
-    </ul>
+              <div className="mt-2 flex items-center gap-1">
+                {habit.week.map((dot) => {
+                  const dotClass = dot.checked
+                    ? dot.isToday
+                      ? "h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-300 ring-offset-1"
+                      : "h-2.5 w-2.5 rounded-full bg-emerald-400"
+                    : dot.future
+                      ? "h-2.5 w-2.5 rounded-full border border-dashed border-emerald-900/30"
+                      : dot.isToday
+                        ? "h-2.5 w-2.5 rounded-full bg-white ring-2 ring-emerald-400"
+                        : dot.canBackfill
+                          ? "h-2.5 w-2.5 rounded-full border border-dashed border-emerald-500/70 bg-white"
+                          : "h-2.5 w-2.5 rounded-full bg-slate-300";
+
+                  return (
+                    <div
+                      key={dot.date}
+                      className="flex flex-1 flex-col items-center gap-1"
+                    >
+                      <span
+                        className={
+                          dot.isToday
+                            ? "h-4 text-xs font-medium leading-none text-emerald-700"
+                            : "h-4 text-xs leading-none text-slate-400"
+                        }
+                      >
+                        {dot.label}
+                      </span>
+                      {dot.canBackfill ? (
+                        <button
+                          type="button"
+                          onClick={() => onBackfill(habit.id, dot.date)}
+                          disabled={pendingId === habit.id}
+                          title={`补打卡 ${dot.date}`}
+                          aria-label={`补打卡 ${dot.date}`}
+                          className={`${dotClass} transition hover:scale-125 hover:border-emerald-500 hover:bg-emerald-100 disabled:opacity-50`}
+                        />
+                      ) : (
+                        <span className={dotClass} />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

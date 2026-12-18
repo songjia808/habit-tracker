@@ -39,7 +39,7 @@ export const CATEGORIES: Category[] = [
   {
     id: "other",
     label: "其他",
-    tag: "bg-emerald-900/5 text-emerald-900/60 ring-emerald-900/10",
+    tag: "bg-emerald-900/8 text-emerald-800 ring-emerald-900/15",
     dot: "bg-emerald-900/25",
   },
 ];

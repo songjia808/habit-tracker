@@ -19,6 +19,7 @@ type Props = {
   habitCount: number;
   onSubmit: (values: HabitFormValues) => Promise<string | null>;
   onCancel?: () => void;
+  onClose?: () => void;
 };
 
 const MAX_HABITS = 10;
@@ -29,6 +30,7 @@ export default function AddHabitForm({
   habitCount,
   onSubmit,
   onCancel,
+  onClose,
 }: Props) {
   const [name, setName] = useState(initial?.name ?? "");
   const [frequency, setFrequency] = useState<"daily" | "weekly">(
@@ -72,20 +74,20 @@ export default function AddHabitForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="glass-card p-4"
+      className="panel p-4"
     >
       <div className="flex flex-col gap-3 sm:flex-row">
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="习惯名称"
-          className="flex-1 rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-emerald-950 outline-none transition placeholder:text-emerald-900/30 focus:border-emerald-300 focus:bg-white"
+          className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white"
         />
         <select
           value={category}
           onChange={(event) => setCategory(normalizeCategory(event.target.value))}
           aria-label="习惯分类"
-          className="rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-emerald-950 outline-none transition focus:border-emerald-300 focus:bg-white"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[15px] text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white"
         >
           {CATEGORIES.map((item) => (
             <option key={item.id} value={item.id}>
@@ -98,7 +100,7 @@ export default function AddHabitForm({
           onChange={(event) =>
             setFrequency(event.target.value === "weekly" ? "weekly" : "daily")
           }
-          className="rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-emerald-950 outline-none transition focus:border-emerald-300 focus:bg-white"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[15px] text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white"
         >
           <option value="daily">每日</option>
           <option value="weekly">每周</option>
@@ -106,7 +108,7 @@ export default function AddHabitForm({
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-emerald-600 hover:to-teal-600 disabled:opacity-60"
+          className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-[15px] font-medium text-white shadow-sm transition hover:from-emerald-600 hover:to-teal-600 disabled:opacity-60"
         >
           {mode === "create" ? "添加习惯" : "保存修改"}
         </button>
@@ -114,13 +116,22 @@ export default function AddHabitForm({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-white/90 bg-white/70 px-4 py-2 text-sm text-emerald-900/70 transition hover:bg-white"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-[15px] text-slate-600 transition hover:bg-white"
           >
             取消
           </button>
         ) : null}
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-[15px] text-slate-600 transition hover:bg-white"
+          >
+            收起
+          </button>
+        ) : null}
       </div>
-      {error ? <p className="mt-2 text-sm text-rose-500">{error}</p> : null}
+      {error ? <p className="mt-2 text-[13px] font-medium text-rose-600">{error}</p> : null}
     </form>
   );
 }

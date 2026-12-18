@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import {
   calcStreak,
@@ -11,19 +10,14 @@ import {
   todayString,
   weekDates,
 } from "@/lib/streak";
-import {
-  aggregateCompletion,
-  completionRate,
-  monthPeriod,
-  weekPeriod,
-} from "@/lib/completion";
-import { CATEGORIES, normalizeCategory } from "@/lib/categories";
+import { aggregateCompletion, completionRate, monthPeriod, weekPeriod } from "@/lib/completion";
+import { CATEGORIES } from "@/lib/categories";
 import AddHabitForm, { type HabitFormValues } from "@/components/AddHabitForm";
 import HabitList, { type HabitRow } from "@/components/HabitList";
-import Stats from "@/components/Stats";
 import BadgeGrid from "@/components/BadgeGrid";
 import CheckInHeatmap from "@/components/CheckInHeatmap";
-import CompletionRates from "@/components/CompletionRates";
+import Stats from "@/components/Stats";
+import TopNav from "@/components/TopNav";
 
 type Habit = {
   id: string;
@@ -48,6 +42,7 @@ export default function DashboardPage() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [editingId, setEditingId] = useState("");
+  const [showForm, setShowForm] = useState(false);
   const [pendingId, setPendingId] = useState("");
   const [category, setCategory] = useState("all");
   const [error, setError] = useState("");
@@ -91,24 +86,48 @@ export default function DashboardPage() {
   }, [load]);
 
   const week = useMemo(() => weekDates(today), [today]);
+  const month = useMemo(() => monthPeriod(today), [today]);
+  const thisWeek = useMemo(() => weekPeriod(today), [today]);
 
   // 补打卡只允许最近 BACKFILL_DAYS 天，且不含今天（今天用打卡按钮）
   const backfillFloor = useMemo(() => shiftDate(today, -BACKFILL_DAYS), [today]);
 
-  const thisWeek = useMemo(() => weekPeriod(today), [today]);
-  const thisMonth = useMemo(() => monthPeriod(today), [today]);
+  const datesOf = useCallback(
+    (habitId: string) =>
+      checkIns
+        .filter((item) => item.habit_id === habitId)
+        .map((item) => item.check_date),
+    [checkIns]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    habits.forEach((habit) => {
+      counts[habit.category] = (counts[habit.category] ?? 0) + 1;
+    });
+    return counts;
+  }, [habits]);
+
+  const activeCategory =
+    category !== "all" && !categoryCounts[category] ? "all" : category;
+
+  const scopedHabits = useMemo(
+    () =>
+      activeCategory === "all"
+        ? habits
+        : habits.filter((habit) => habit.category === activeCategory),
+    [habits, activeCategory]
+  );
 
   const rows: HabitRow[] = useMemo(
     () =>
-      habits.map((habit) => {
-        const dates = checkIns
-          .filter((item) => item.habit_id === habit.id)
-          .map((item) => item.check_date);
+      scopedHabits.map((habit) => {
+        const dates = datesOf(habit.id);
         return {
           id: habit.id,
           name: habit.name,
           frequency: habit.frequency,
-          category: normalizeCategory(habit.category),
+          category: habit.category,
           streak: calcStreak(dates, today),
           checkedToday: dates.includes(today),
           week: week.map((date, index) => ({
@@ -122,19 +141,11 @@ export default function DashboardPage() {
           })),
           rates: {
             week: completionRate(dates, habit.frequency, thisWeek, today),
-            month: completionRate(dates, habit.frequency, thisMonth, today),
+            month: completionRate(dates, habit.frequency, month, today),
           },
         };
       }),
-    [habits, checkIns, today, week, backfillFloor, thisWeek, thisMonth]
-  );
-
-  const overallRates = useMemo(
-    () => ({
-      week: aggregateCompletion(rows.map((row) => row.rates.week)),
-      month: aggregateCompletion(rows.map((row) => row.rates.month)),
-    }),
-    [rows]
+    [scopedHabits, datesOf, today, week, thisWeek, month, backfillFloor]
   );
 
   const totalCheckIns = checkIns.length;
@@ -142,21 +153,11 @@ export default function DashboardPage() {
   const maxStreak = rows.reduce((max, row) => Math.max(max, row.streak), 0);
   const editing = habits.find((habit) => habit.id === editingId);
 
-  // 分类筛选只作用于习惯列表；分类计数为 0 时自动回到"全部"
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    rows.forEach((row) => {
-      counts[row.category] = (counts[row.category] ?? 0) + 1;
-    });
-    return counts;
-  }, [rows]);
-
-  const activeCategory =
-    category === "all" || !categoryCounts[category] ? "all" : category;
-  const visibleRows =
-    activeCategory === "all"
-      ? rows
-      : rows.filter((row) => row.category === activeCategory);
+  const weekStats = aggregateCompletion(
+    scopedHabits.map((habit) =>
+      completionRate(datesOf(habit.id), habit.frequency, thisWeek, today)
+    )
+  );
 
   const heatmapDays = useMemo(() => {
     const counts = new Map<string, number>();
@@ -208,11 +209,6 @@ export default function DashboardPage() {
   }
 
   async function handleDelete(habitId: string) {
-    const confirmed = window.confirm(
-      "删除后该习惯的所有打卡记录会一并清除，确定吗？"
-    );
-    if (!confirmed) return;
-
     const supabase = createClient();
     const { error: deleteError } = await supabase
       .from("habits")
@@ -267,122 +263,139 @@ export default function DashboardPage() {
     setPendingId("");
   }
 
+  const formOpen = Boolean(editing) || showForm;
+
   if (loading) {
     return (
-      <main className="habit-page-bg relative min-h-screen">
+      <main className="habit-page-bg relative min-h-screen pb-14">
         <div aria-hidden className="habit-page-photo pointer-events-none fixed inset-0" />
-        <p className="relative mx-auto max-w-2xl px-4 py-10 text-sm text-emerald-900/50">
-          加载中…
-        </p>
+        <div className="relative">
+          <TopNav />
+          <p className="mx-auto w-full max-w-5xl px-4 py-10 text-sm text-slate-500">
+            加载中…
+          </p>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="habit-page-bg relative min-h-screen">
+    <main className="habit-page-bg relative min-h-screen pb-14">
       <div aria-hidden className="habit-page-photo pointer-events-none fixed inset-0" />
-      <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pb-14 pt-8">
-        <header className="flex items-start justify-between gap-3">
-          <div>
+
+      <div className="relative">
+        <TopNav />
+
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-5">
+          <div className="flex flex-col gap-2.5">
             <h1 className="bg-gradient-to-r from-emerald-700 via-teal-600 to-sky-600 bg-clip-text text-2xl font-semibold tracking-tight text-transparent">
               我的习惯
             </h1>
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1 text-xs text-emerald-800/70 ring-1 ring-white/80 backdrop-blur">
+            <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/70 px-3 py-1 text-[13px] text-emerald-900/75 ring-1 ring-white/80 backdrop-blur">
               今天是 {today}
             </p>
           </div>
-          <Link
-            href="/settings"
-            className="rounded-full border border-white/80 bg-white/75 px-3.5 py-1.5 text-sm text-emerald-900/80 shadow-sm backdrop-blur transition hover:bg-white"
-          >
-            账号设置
-          </Link>
-        </header>
 
-        {error ? (
-          <p className="rounded-2xl bg-red-50/90 px-3 py-2 text-sm text-red-600 ring-1 ring-red-100 backdrop-blur">
-            {error}
-          </p>
-        ) : null}
+          {error ? (
+            <p className="rounded-2xl bg-rose-50/90 px-3.5 py-2 text-[13px] font-medium text-rose-600 ring-1 ring-rose-100 backdrop-blur">
+              {error}
+            </p>
+          ) : null}
 
-        <Stats
-          totalCheckIns={totalCheckIns}
-          todayDone={todayDone}
-          todayTotal={habits.length}
-          maxStreak={maxStreak}
-        />
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,6.2fr)_minmax(0,3.8fr)]">
+            {/* 右栏上：2×2 指标卡，点击跳转打卡历史 */}
+            <div className="md:col-start-2 md:row-start-1">
+              <Stats
+                totalCheckIns={totalCheckIns}
+                todayDone={todayDone}
+                todayTotal={rows.length}
+                maxStreak={maxStreak}
+                weekPercent={weekStats.percent}
+              />
+            </div>
 
-        <CompletionRates
-          week={overallRates.week}
-          month={overallRates.month}
-          hasHabits={habits.length > 0}
-        />
-
-        {editing ? (
-          <AddHabitForm
-            key={editing.id}
-            mode="edit"
-            initial={{
-              name: editing.name,
-              frequency: editing.frequency,
-              category: editing.category,
-            }}
-            habitCount={habits.length}
-            onSubmit={handleUpdate}
-            onCancel={() => setEditingId("")}
-          />
-        ) : (
-          <AddHabitForm
-            mode="create"
-            habitCount={habits.length}
-            onSubmit={handleCreate}
-          />
-        )}
-
-        {habits.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCategory("all")}
-              className={
-                activeCategory === "all"
-                  ? "rounded-full bg-emerald-500 px-3 py-1 text-xs font-medium text-white shadow-sm shadow-emerald-500/30"
-                  : "rounded-full border border-white/80 bg-white/70 px-3 py-1 text-xs text-emerald-900/70 backdrop-blur transition hover:bg-white"
-              }
-            >
-              全部 {rows.length}
-            </button>
-            {CATEGORIES.filter((item) => categoryCounts[item.id]).map(
-              (item) => (
+            {/* 左栏：筛选 + 添加 + 习惯列表 */}
+            <section className="flex flex-col gap-4 md:col-start-1 md:row-span-3 md:row-start-1">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => setCategory(item.id)}
+                  onClick={() => setCategory("all")}
                   className={
-                    activeCategory === item.id
-                      ? "rounded-full bg-emerald-500 px-3 py-1 text-xs font-medium text-white shadow-sm shadow-emerald-500/30"
-                      : "rounded-full border border-white/80 bg-white/70 px-3 py-1 text-xs text-emerald-900/70 backdrop-blur transition hover:bg-white"
+                    activeCategory === "all"
+                      ? "rounded-full bg-emerald-500 px-3.5 py-1.5 text-[13px] font-medium text-white shadow-sm shadow-emerald-500/30"
+                      : "rounded-full border border-white/80 bg-white/80 px-3.5 py-1.5 text-[13px] text-emerald-900/80 backdrop-blur transition hover:bg-white"
                   }
                 >
-                  {item.label} {categoryCounts[item.id]}
+                  全部 {habits.length}
                 </button>
-              )
-            )}
+                {CATEGORIES.filter((item) => categoryCounts[item.id]).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setCategory(item.id)}
+                    className={
+                      activeCategory === item.id
+                        ? "rounded-full bg-emerald-500 px-3.5 py-1.5 text-[13px] font-medium text-white shadow-sm shadow-emerald-500/30"
+                        : "rounded-full border border-white/80 bg-white/80 px-3.5 py-1.5 text-[13px] text-emerald-900/80 backdrop-blur transition hover:bg-white"
+                    }
+                  >
+                    {item.label} {categoryCounts[item.id]}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowForm((open) => !open)}
+                  className="ml-auto rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-1.5 text-[13px] font-medium text-white shadow-sm shadow-emerald-500/30 transition hover:from-emerald-600 hover:to-teal-600"
+                >
+                  {showForm ? "收起表单" : "＋ 添加习惯"}
+                </button>
+              </div>
+
+              {formOpen ? (
+                editing ? (
+                  <AddHabitForm
+                    key={editing.id}
+                    mode="edit"
+                    initial={{
+                      name: editing.name,
+                      frequency: editing.frequency,
+                      category: editing.category,
+                    }}
+                    habitCount={habits.length}
+                    onSubmit={handleUpdate}
+                    onCancel={() => setEditingId("")}
+                  />
+                ) : (
+                  <AddHabitForm
+                    mode="create"
+                    habitCount={habits.length}
+                    onSubmit={handleCreate}
+                    onClose={() => setShowForm(false)}
+                  />
+                )
+              ) : null}
+
+              <HabitList
+                habits={rows}
+                pendingId={pendingId}
+                onToggle={handleToggle}
+                onEdit={(habitId) => setEditingId(habitId)}
+                onDelete={handleDelete}
+                onBackfill={handleBackfill}
+              />
+            </section>
+
+            {/* 右栏中：热力图 */}
+            <div className="md:col-start-2 md:row-start-2">
+              <CheckInHeatmap days={heatmapDays} activeDays={heatmapActiveDays} />
+            </div>
+
+            {/* 右栏下：徽章 */}
+            <div className="md:col-start-2 md:row-start-3">
+              <BadgeGrid totalCheckIns={totalCheckIns} maxStreak={maxStreak} />
+            </div>
           </div>
-        ) : null}
-
-        <HabitList
-          habits={visibleRows}
-          pendingId={pendingId}
-          onToggle={handleToggle}
-          onEdit={(habitId) => setEditingId(habitId)}
-          onDelete={handleDelete}
-          onBackfill={handleBackfill}
-        />
-
-        <CheckInHeatmap days={heatmapDays} activeDays={heatmapActiveDays} />
-
-        <BadgeGrid totalCheckIns={totalCheckIns} maxStreak={maxStreak} />
+        </div>
       </div>
     </main>
   );
