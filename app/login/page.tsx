@@ -18,6 +18,39 @@ const SUBTITLES: Record<Mode, string> = {
   forgot: "输入注册邮箱获取重置链接",
 };
 
+type AuthErrorLike = {
+  name?: string;
+  message?: string;
+  status?: number;
+  code?: string;
+} | null;
+
+/** 区分网络不可达、限流与真实凭据错误，避免网络问题被误报成密码错误 */
+function signInErrorMessage(error: AuthErrorLike): string {
+  if (!error) return "";
+  const name = error.name ?? "";
+  const message = error.message ?? "";
+
+  if (
+    name === "AuthRetryableFetchError" ||
+    error.status === 0 ||
+    /failed to fetch|network|fetch|timeout|load failed/i.test(message)
+  ) {
+    return "连不上服务器，请检查手机网络后重试（可换 Wi-Fi 或流量再试）";
+  }
+  if (
+    error.status === 429 ||
+    error.code === "over_request_rate_limit" ||
+    /rate limit/i.test(message)
+  ) {
+    return "尝试次数太频繁，请等几分钟再试，或换一个网络再试";
+  }
+  if (error.code === "email_not_confirmed") {
+    return "邮箱还没有验证，请先到邮箱里点验证链接";
+  }
+  return "邮箱或密码不正确";
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin");
@@ -89,7 +122,7 @@ export default function LoginPage() {
         });
         setSubmitting(false);
         if (retryError) {
-          setError("邮箱或密码不正确，密码首尾可能有空格，请删除后重新输入");
+          setError(signInErrorMessage(retryError));
           return;
         }
         router.replace("/dashboard");
@@ -98,7 +131,7 @@ export default function LoginPage() {
 
       setSubmitting(false);
       if (signInError) {
-        setError("邮箱或密码不正确");
+        setError(signInErrorMessage(signInError));
         return;
       }
       router.replace("/dashboard");
