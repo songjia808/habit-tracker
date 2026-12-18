@@ -119,7 +119,15 @@ export default function LoginPage() {
     );
     setSubmitting(false);
     if (resetError) {
-      setError("发送失败，请稍后重试");
+      const code = resetError.code ?? "";
+      const status = resetError.status ?? 0;
+      if (code === "email_address_invalid") {
+        setError("这个邮箱地址无效，请换一个常用邮箱");
+      } else if (code === "over_email_send_rate_limit" || status === 429) {
+        setError("发送太频繁了，请稍等一分钟再试");
+      } else {
+        setError("发送失败，请稍后重试");
+      }
       return;
     }
     setMessage("如果该邮箱已注册，重置链接已发送");
