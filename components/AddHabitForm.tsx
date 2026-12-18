@@ -1,22 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import {
-  CATEGORIES,
-  normalizeCategory,
-  type CategoryId,
-} from "@/lib/categories";
+import type { CategoryOption } from "@/lib/categories";
 
 export type HabitFormValues = {
   name: string;
   frequency: "daily" | "weekly";
-  category: CategoryId;
+  category: string;
 };
 
 type Props = {
   mode: "create" | "edit";
   initial?: { name: string; frequency: string; category?: string };
   habitCount: number;
+  categories: CategoryOption[];
   onSubmit: (values: HabitFormValues) => Promise<string | null>;
   onCancel?: () => void;
   onClose?: () => void;
@@ -28,6 +25,7 @@ export default function AddHabitForm({
   mode,
   initial,
   habitCount,
+  categories,
   onSubmit,
   onCancel,
   onClose,
@@ -36,11 +34,16 @@ export default function AddHabitForm({
   const [frequency, setFrequency] = useState<"daily" | "weekly">(
     initial?.frequency === "weekly" ? "weekly" : "daily"
   );
-  const [category, setCategory] = useState<CategoryId>(
-    normalizeCategory(initial?.category)
+  const [category, setCategory] = useState<string>(
+    initial?.category && initial.category !== "" ? initial.category : "other"
   );
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const presets = categories.filter((item) => !item.custom);
+  const mine = categories.filter((item) => item.custom);
+  // 编辑一个已被删除分类的习惯时，仍要能显示原值，避免静默改成别的分类
+  const missing = categories.every((item) => item.value !== category);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,15 +88,27 @@ export default function AddHabitForm({
         />
         <select
           value={category}
-          onChange={(event) => setCategory(normalizeCategory(event.target.value))}
+          onChange={(event) => setCategory(event.target.value)}
           aria-label="习惯分类"
           className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[15px] text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white"
         >
-          {CATEGORIES.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label}
-            </option>
-          ))}
+          <optgroup label="预设分类">
+            {presets.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </optgroup>
+          {mine.length > 0 ? (
+            <optgroup label="我的分类">
+              {mine.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </optgroup>
+          ) : null}
+          {missing ? <option value={category}>{category}</option> : null}
         </select>
         <select
           value={frequency}

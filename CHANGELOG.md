@@ -7,9 +7,30 @@
 
 ## 2026-12-18
 
+### feat: 支持用户自定义习惯分类
+
+- **提交**：`（本次）`（7 个文件，含本 CHANGELOG）
+- **改动**：
+  - `supabase/schema.sql`：新增 `habit_categories` 表（`name` 限制 1–8 字、`color` 限定 `mint`/`sky`/`sand`/`lilac`/`rose`/`slate` 六个柔和色、`unique (user_id, name)`、`(user_id, created_at)` 索引），配四条 RLS 策略与 `authenticated` 表级 GRANT；`habits.category` 去掉「只能是五个预设值」的 check（`drop constraint if exists habits_category_check`），老数据仍存英文 id，不需要迁移。
+  - `lib/categories.ts` 重写：预设五类（存英文 id）与自定义分类（直接存名称）统一为 `CategoryOption`；新增 `SWATCHES` 六色板、`swatchOf()`、`categoryOptions()`、`validateCategoryName()`（1–8 字、不与预设分类及其他自定义分类重名）。
+  - 新增 `components/CategoryManager.tsx`：分类管理面板，行内改名 / 改色 / 保存 / 二次确认删除，新建时可选色板；删除前提示「删除后，该分类下的 N 个习惯会改为「其他」，习惯本身与打卡记录不受影响」。
+  - `app/dashboard/page.tsx`：`load()` 改为三个并行查询，分类表缺失时静默回落为仅预设分类；分类筛选芯片按实际使用的分类动态生成（未定义的孤儿值也有兜底）；新增分类创建 / 改名 / 删除处理——改名后同步 `habits.category` 文字，删除时先把该分类下的习惯归 `other` 再删定义，不留无定义的分类文字；「管理分类 / 收起分类」入口放在芯片之后、`＋ 添加习惯` 之前。
+  - `components/AddHabitForm.tsx`：分类下拉改为「预设分类」「我的分类」两个 `optgroup`，`HabitFormValues.category` 由 `CategoryId` 放宽为 `string`，编辑时若原值不在选项中仍保留一个兜底 option。
+  - `components/HabitList.tsx`：卡片分类标签改用 `categoryOf(habit.category, categories)`，自定义分类显示自己的配色。
+  - `tailwind.config.ts` 无需再改（上一轮已把 `./lib/**/*.{ts,tsx}` 加入 `content`），六色板与标签类都能被扫到。
+- **原因**：五个预设分类不够用，用户希望自建「阅读」「理财」这类分类并按自己的语义筛选；同时要求预设行为与老数据完全不变，且不希望用户配出刺眼的颜色。
+- **影响**：预设五类的存储值与配色一字未改；自定义分类直接以名称写入 `habits.category`；删除分类只影响分类文字，习惯本身、打卡记录、连续天数、完成率、热力图、徽章口径均不变。RLS 只新增了 `habit_categories` 的四条自有数据策略，`habits` / `check_ins` / `profiles` 的策略未放宽。
+- **验证**：
+  - 接口端到端（账号 A）：建分类「阅读」201 → 同名 409 `23505`（`habit_categories_user_name_unique`）→ 9 字名称 400 `23514`（`habit_categories_name_check`）→ 配色 `red` 400 `23514`（`habit_categories_color_check`）→ 习惯改该分类 200 → 改名后分类行与习惯记录同步 200 → 删除后习惯归 `other`，打卡总数前后都是 2 行、连续天数不变。
+  - 权限边界：B 读 A 的分类返回 `[]`；B `DELETE` / `PATCH` A 的分类均命中 0 行（`return=representation` 返回 `[]`），A 复查分类仍在且名字未变；B 冒充 A 的 `user_id` 插入 403 `42501`。
+  - 浏览器 UI（账号 A）：新建分类并选色 → 习惯选该分类后筛选芯片出现且计数正确 → 改名后芯片、卡片标签、下拉选项三者同步 → 删除后卡片归「其他」，补打卡圆圈与连续天数、完成率不变；造满 12 个后再点「添加分类」提示「最多 12 个自定义分类」，列表仍为 12 条。
+  - 既有功能回归：`npm run build` 通过（10 个路由全部生成，`/dashboard` 9.45 kB）；登录 200、错误密码 400 `invalid_credentials`；习惯新增 201 / 编辑 200 / 删除 200（级联清打卡）；打卡 201、重复打卡 409 `23505`、取消打卡 200、补打卡 201；昵称保存 200；浏览器实测看板打卡与取消、分类筛选、热力图与徽章、历史页周/月/年三档与「回到今天」、账号设置页六项元素与返回看板。
+  - 预览 `https://37q1xhecrcrhmb3mooi.traesite.cn`（`dep_6b24d4ff1e514ebf7ec587df`）已在线，产物含「管理分类」入口与分类面板文案；推送后由 Vercel 自动重建。
+- **已知限制**：12 个上限与「不与预设分类重名」只在前端校验，DB 只保证同一用户内自定义分类不重名；分类顺序固定按 `created_at`，不支持拖拽排序；未执行迁移的环境只显示预设分类且不提示。
+
 ### fix: 区分登录网络错误与凭据错误
 
-- **提交**：`（本次）`（2 个文件，含本 CHANGELOG）
+- **提交**：`1751888`（2 个文件，+44 / -2）
 - **改动**：`app/login/page.tsx` 新增 `signInErrorMessage()`，按错误类型分别提示——网络不可达（`AuthRetryableFetchError` / `Failed to fetch` / 超时）显示「连不上服务器，请检查手机网络后重试（可换 Wi-Fi 或流量再试）」；429 或 `over_request_rate_limit` 显示「尝试次数太频繁，请等几分钟再试」；`email_not_confirmed` 显示「邮箱还没有验证」；其余才显示「邮箱或密码不正确」。去空格重试分支也改用同一套判断。
 - **原因**：用户在手机登录持续报「邮箱或密码不正确」，但用截图中的新密码直连 `/auth/v1/token?grant_type=password` 返回 200，旧密码返回 400 `invalid_credentials`，证明凭据正确、账号正常。原代码把网络失败与限流一并兜底成"密码错误"，掩盖了真实原因（用户手机网络到 `*.supabase.co` 不通）。
 - **影响**：仅影响失败提示文案，成功路径与登录逻辑不变；不再把网络问题误报为密码问题。

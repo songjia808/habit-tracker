@@ -3,7 +3,7 @@
 import { useState } from "react";
 import CheckButton from "@/components/CheckButton";
 import type { CompletionRate } from "@/lib/completion";
-import { categoryOf } from "@/lib/categories";
+import { categoryOf, type CustomCategory } from "@/lib/categories";
 
 export type WeekDot = {
   label: string;
@@ -28,6 +28,7 @@ export type HabitRow = {
 type Props = {
   habits: HabitRow[];
   pendingId: string;
+  categories: CustomCategory[];
   onToggle: (habitId: string, checkedToday: boolean) => void;
   onEdit: (habitId: string) => void;
   onDelete: (habitId: string) => void;
@@ -42,6 +43,7 @@ function rateText(label: string, rate: CompletionRate): string {
 export default function HabitList({
   habits,
   pendingId,
+  categories,
   onToggle,
   onEdit,
   onDelete,
@@ -72,7 +74,7 @@ export default function HabitList({
 
       <ul className="flex flex-col gap-2.5">
         {habits.map((habit) => {
-          const category = categoryOf(habit.category);
+          const category = categoryOf(habit.category, categories);
           return (
             <li
               key={habit.id}

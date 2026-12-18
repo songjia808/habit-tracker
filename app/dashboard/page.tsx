@@ -11,8 +11,14 @@ import {
   weekDates,
 } from "@/lib/streak";
 import { aggregateCompletion, completionRate, monthPeriod, weekPeriod } from "@/lib/completion";
-import { CATEGORIES } from "@/lib/categories";
+import {
+  categoryOf,
+  categoryOptions,
+  type CustomCategory,
+  type PaletteToken,
+} from "@/lib/categories";
 import AddHabitForm, { type HabitFormValues } from "@/components/AddHabitForm";
+import CategoryManager from "@/components/CategoryManager";
 import HabitList, { type HabitRow } from "@/components/HabitList";
 import BadgeGrid from "@/components/BadgeGrid";
 import CheckInHeatmap from "@/components/CheckInHeatmap";
@@ -40,6 +46,8 @@ export default function DashboardPage() {
   const router = useRouter();
   const [userId, setUserId] = useState("");
   const [habits, setHabits] = useState<Habit[]>([]);
+  const [categories, setCategories] = useState<CustomCategory[]>([]);
+  const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [editingId, setEditingId] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -62,12 +70,16 @@ export default function DashboardPage() {
     }
     setUserId(user.id);
 
-    const [habitResult, checkResult] = await Promise.all([
+    const [habitResult, checkResult, categoryResult] = await Promise.all([
       supabase
         .from("habits")
         .select("*")
         .order("created_at", { ascending: true }),
       supabase.from("check_ins").select("habit_id, check_date"),
+      supabase
+        .from("habit_categories")
+        .select("id, name, color")
+        .order("created_at", { ascending: true }),
     ]);
 
     if (habitResult.error || checkResult.error) {
@@ -78,6 +90,8 @@ export default function DashboardPage() {
 
     setHabits((habitResult.data ?? []) as Habit[]);
     setCheckIns((checkResult.data ?? []) as CheckIn[]);
+    // 分类表尚未迁移时不影响主流程，回落为只有预设分类
+    setCategories((categoryResult.data ?? []) as CustomCategory[]);
     setLoading(false);
   }, [router]);
 
@@ -107,6 +121,17 @@ export default function DashboardPage() {
     });
     return counts;
   }, [habits]);
+
+  // 筛选芯片按实际使用的分类动态生成：预设在前、我的分类在后
+  const usedCategories = useMemo(() => {
+    const options = categoryOptions(categories);
+    const used = options.filter((item) => categoryCounts[item.value]);
+    const known = new Set(options.map((item) => item.value));
+    const orphans = Object.keys(categoryCounts)
+      .filter((value) => !known.has(value))
+      .map((value) => categoryOf(value, categories));
+    return [...used, ...orphans];
+  }, [categories, categoryCounts]);
 
   const activeCategory =
     category !== "all" && !categoryCounts[category] ? "all" : category;
@@ -263,6 +288,74 @@ export default function DashboardPage() {
     setPendingId("");
   }
 
+  async function handleCreateCategory(
+    name: string,
+    color: PaletteToken
+  ): Promise<string | null> {
+    if (categories.length >= 12) return "最多 12 个自定义分类";
+    const supabase = createClient();
+    const { error: insertError } = await supabase
+      .from("habit_categories")
+      .insert({ user_id: userId, name, color });
+    if (insertError) {
+      return insertError.code === "23505" ? "已经有同名分类了" : "保存失败，请稍后重试";
+    }
+    await load();
+    return null;
+  }
+
+  async function handleUpdateCategory(
+    id: string,
+    name: string,
+    color: PaletteToken
+  ): Promise<string | null> {
+    const target = categories.find((item) => item.id === id);
+    if (!target) return null;
+
+    const supabase = createClient();
+    const { error: rowError } = await supabase
+      .from("habit_categories")
+      .update({ name, color })
+      .eq("id", id);
+    if (rowError) {
+      return rowError.code === "23505" ? "已经有同名分类了" : "保存失败，请稍后重试";
+    }
+
+    // 改名时同步习惯上的分类文字，避免出现没有定义的旧名称
+    if (target.name !== name) {
+      const { error: habitError } = await supabase
+        .from("habits")
+        .update({ category: name })
+        .eq("category", target.name);
+      if (habitError) return "分类已改名，但习惯同步失败，请刷新后重试";
+    }
+
+    await load();
+    return null;
+  }
+
+  // 删除分类：使用它的习惯先归到「其他」，再删掉分类定义，不留下无定义的分类文字
+  async function handleDeleteCategory(id: string): Promise<string | null> {
+    const target = categories.find((item) => item.id === id);
+    if (!target) return null;
+
+    const supabase = createClient();
+    const { error: habitError } = await supabase
+      .from("habits")
+      .update({ category: "other" })
+      .eq("category", target.name);
+    if (habitError) return "更新这些习惯的分类失败，请稍后重试";
+
+    const { error: deleteError } = await supabase
+      .from("habit_categories")
+      .delete()
+      .eq("id", id);
+    if (deleteError) return "删除失败，请稍后重试";
+
+    await load();
+    return null;
+  }
+
   const formOpen = Boolean(editing) || showForm;
 
   if (loading) {
@@ -328,20 +421,27 @@ export default function DashboardPage() {
                 >
                   全部 {habits.length}
                 </button>
-                {CATEGORIES.filter((item) => categoryCounts[item.id]).map((item) => (
+                {usedCategories.map((item) => (
                   <button
-                    key={item.id}
+                    key={item.value}
                     type="button"
-                    onClick={() => setCategory(item.id)}
+                    onClick={() => setCategory(item.value)}
                     className={
-                      activeCategory === item.id
+                      activeCategory === item.value
                         ? "rounded-full bg-emerald-500 px-3.5 py-1.5 text-[13px] font-medium text-white shadow-sm shadow-emerald-500/30"
                         : "rounded-full border border-white/80 bg-white/80 px-3.5 py-1.5 text-[13px] text-emerald-900/80 backdrop-blur transition hover:bg-white"
                     }
                   >
-                    {item.label} {categoryCounts[item.id]}
+                    {item.label} {categoryCounts[item.value]}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setShowCategoryManager((open) => !open)}
+                  className="rounded-full border border-slate-200 bg-white/80 px-3.5 py-1.5 text-[13px] text-slate-600 backdrop-blur transition hover:bg-white"
+                >
+                  {showCategoryManager ? "收起分类" : "管理分类"}
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowForm((open) => !open)}
@@ -350,6 +450,17 @@ export default function DashboardPage() {
                   {showForm ? "收起表单" : "＋ 添加习惯"}
                 </button>
               </div>
+
+              {showCategoryManager ? (
+                <CategoryManager
+                  categories={categories}
+                  usage={categoryCounts}
+                  onClose={() => setShowCategoryManager(false)}
+                  onCreate={handleCreateCategory}
+                  onUpdate={handleUpdateCategory}
+                  onDelete={handleDeleteCategory}
+                />
+              ) : null}
 
               {formOpen ? (
                 editing ? (
@@ -362,6 +473,7 @@ export default function DashboardPage() {
                       category: editing.category,
                     }}
                     habitCount={habits.length}
+                    categories={categoryOptions(categories)}
                     onSubmit={handleUpdate}
                     onCancel={() => setEditingId("")}
                   />
@@ -369,6 +481,7 @@ export default function DashboardPage() {
                   <AddHabitForm
                     mode="create"
                     habitCount={habits.length}
+                    categories={categoryOptions(categories)}
                     onSubmit={handleCreate}
                     onClose={() => setShowForm(false)}
                   />
@@ -378,6 +491,7 @@ export default function DashboardPage() {
               <HabitList
                 habits={rows}
                 pendingId={pendingId}
+                categories={categories}
                 onToggle={handleToggle}
                 onEdit={(habitId) => setEditingId(habitId)}
                 onDelete={handleDelete}

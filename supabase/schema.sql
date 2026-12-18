@@ -1,6 +1,6 @@
 -- 打卡系统数据库结构
--- 三张表（habits / check_ins / profiles）、十条 RLS 策略、avatar bucket
--- 在 Supabase 控制台 SQL Editor 中整体执行一次即可。
+-- 三张表（habits / check_ins / profiles）+ 用户自定义分类表、RLS 策略、avatar bucket
+-- 在 Supabase 控制台 SQL Editor 中整体执行一次即可；本文件可重复执行（幂等）。
 
 create extension if not exists "pgcrypto";
 
@@ -11,23 +11,34 @@ create table if not exists public.habits (
   user_id uuid not null references auth.users (id) on delete cascade,
   name text not null check (char_length(name) between 1 and 30),
   frequency text not null default 'daily' check (frequency in ('daily', 'weekly')),
-  category text not null default 'other'
-    check (category in ('health', 'study', 'life', 'work', 'other')),
+  -- 预设分类存英文 id（health/study/life/work/other），自定义分类直接存分类名称
+  category text not null default 'other',
   created_at timestamptz not null default now()
 );
 
 create index if not exists habits_user_id_idx on public.habits (user_id);
 
--- 旧版本建过的 habits 补分类列与约束（新库由上面的 create table 直接带上，重复执行也安全）
+-- 旧版本建过的 habits 补分类列（新库由上面的 create table 直接带上，重复执行也安全）
 alter table public.habits
   add column if not exists category text not null default 'other';
 
+-- 支持用户自定义分类后，去掉「只能是五个预设值」的 check 约束（老数据全部是这五个值，不受影响）
 alter table public.habits
   drop constraint if exists habits_category_check;
 
-alter table public.habits
-  add constraint habits_category_check
-  check (category in ('health', 'study', 'life', 'work', 'other'));
+-- 用户自定义分类：名称 + 配色（配色限定在柔和色板内）
+create table if not exists public.habit_categories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 8),
+  color text not null default 'mint'
+    check (color in ('mint', 'sky', 'sand', 'lilac', 'rose', 'slate')),
+  created_at timestamptz not null default now(),
+  constraint habit_categories_user_name_unique unique (user_id, name)
+);
+
+create index if not exists habit_categories_user_id_idx
+  on public.habit_categories (user_id, created_at);
 
 create table if not exists public.check_ins (
   id uuid primary key default gen_random_uuid(),
@@ -103,6 +114,26 @@ create policy "profiles_insert_own" on public.profiles
 create policy "profiles_update_own" on public.profiles
   for update using (auth.uid() = id) with check (auth.uid() = id);
 
+-- 用户自定义分类：四条策略，只允许操作自己的行
+alter table public.habit_categories enable row level security;
+
+drop policy if exists "habit_categories_select_own" on public.habit_categories;
+drop policy if exists "habit_categories_insert_own" on public.habit_categories;
+drop policy if exists "habit_categories_update_own" on public.habit_categories;
+drop policy if exists "habit_categories_delete_own" on public.habit_categories;
+
+create policy "habit_categories_select_own" on public.habit_categories
+  for select using (auth.uid() = user_id);
+
+create policy "habit_categories_insert_own" on public.habit_categories
+  for insert with check (auth.uid() = user_id);
+
+create policy "habit_categories_update_own" on public.habit_categories
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create policy "habit_categories_delete_own" on public.habit_categories
+  for delete using (auth.uid() = user_id);
+
 -- habits 的 update 只放开 name / frequency / category 三列
 revoke update on public.habits from anon, authenticated;
 grant update (name, frequency, category) on public.habits to authenticated;
@@ -112,6 +143,7 @@ grant usage on schema public to anon, authenticated;
 grant select, insert, delete on public.habits to authenticated;
 grant select, insert, delete on public.check_ins to authenticated;
 grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.habit_categories to authenticated;
 
 -- ============ avatar bucket ============
 
